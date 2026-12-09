@@ -14,6 +14,8 @@
 		icon?: LucideIcon;
 		/** Overrides the URL-based active state. */
 		active?: boolean;
+		/** Only active on `href` itself, not on pages below it (for a dashboard at the section root). */
+		exact?: boolean;
 		children: Snippet;
 		class?: string;
 	};
@@ -23,12 +25,13 @@
 		variant = 'sidebar',
 		icon: Icon,
 		active,
+		exact = false,
 		children,
 		class: className
 	}: Props = $props();
 
 	const isActive = $derived(
-		active ?? (page.url.pathname === href || page.url.pathname.startsWith(`${href}/`))
+		active ?? (page.url.pathname === href || (!exact && page.url.pathname.startsWith(`${href}/`)))
 	);
 </script>
 

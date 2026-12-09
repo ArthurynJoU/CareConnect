@@ -14,5 +14,6 @@ export const plannedRoutes = {
 	contact: planned('/contact'),
 	emergency: planned('/emergency'),
 	privacy: planned('/privacy'),
-	login: planned('/login')
+	login: planned('/login'),
+	logout: planned('/logout')
 };

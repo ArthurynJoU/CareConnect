@@ -46,6 +46,9 @@
 	--text-h1: 2.5rem; /* Heading/H1 desktop */
 	--text-h1--line-height: 3rem;
 	--text-h1--font-weight: 700;
+	--text-h1-mobile: 2rem; /* Heading/H1 mobile */
+	--text-h1-mobile--line-height: 2.5rem;
+	--text-h1-mobile--font-weight: 700;
 	--text-h2: 1.875rem; /* Heading/H2 */
 	--text-h2--line-height: 2.375rem;
 	--text-h2--font-weight: 600;
