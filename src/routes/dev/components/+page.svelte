@@ -16,6 +16,15 @@
 	import TaskCard from '#lib/components/ui/TaskCard.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
 	import VisitRow from '#lib/components/ui/VisitRow.svelte';
+	import BackLink from '#lib/components/ui/BackLink.svelte';
+	import DetailList from '#lib/components/ui/DetailList.svelte';
+	import IconButton from '#lib/components/ui/IconButton.svelte';
+	import Notice from '#lib/components/ui/Notice.svelte';
+	import RadioCards from '#lib/components/ui/RadioCards.svelte';
+	import TextAreaField from '#lib/components/ui/TextAreaField.svelte';
+	import WeekCalendar from '#lib/components/ui/WeekCalendar.svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { resolve } from '$app/paths';
 
 	// Demo links all point back here; the real pages don't exist yet.
@@ -34,11 +43,13 @@
 	let location = $state('linz-5');
 	let search = $state('');
 	let name = $state('');
+	let impression = $state('positive');
+	let notes = $state('');
 </script>
 
 <svelte:head><title>Components · CareConnect</title></svelte:head>
 
-<div class="flex flex-col gap-12 p-6 md:p-12">
+<div class="@container flex flex-col gap-12 p-6 md:p-12">
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<h1 class="text-h1">Components</h1>
 		<fieldset class="flex flex-wrap items-center gap-3">
@@ -178,6 +189,68 @@
 				label="E-mail"
 				type="email"
 				error="Enter a valid e-mail address"
+			/>
+		</div>
+	</section>
+
+	<section class="flex flex-col gap-6">
+		<h2 class="text-h2">Form controls</h2>
+		<RadioCards
+			legend="What were your impressions after the visit? *"
+			name="demo-impression"
+			options={[
+				{ value: 'positive', label: 'Positive' },
+				{ value: 'mixed', label: 'Mixed' },
+				{ value: 'challenging', label: 'Challenging' }
+			]}
+			bind:value={impression}
+		/>
+		<TextAreaField
+			label="Notes for the family"
+			placeholder="What did you do together?"
+			bind:value={notes}
+		/>
+		<div class="flex items-center gap-4">
+			<IconButton icon={ChevronLeft} label="Previous week" />
+			<p class="text-h3">30 Nov – 6 Dec</p>
+			<IconButton icon={ChevronRight} label="Next week" />
+		</div>
+		<WeekCalendar
+			label="Example week"
+			days={[
+				{ date: new Date(2026, 10, 30) },
+				{ date: new Date(2026, 11, 1), note: '1 visit', tone: 'visit' },
+				{ date: new Date(2026, 11, 2) },
+				{ date: new Date(2026, 11, 3) },
+				{ date: new Date(2026, 11, 4), note: 'Cancelled', tone: 'cancelled' },
+				{ date: new Date(2026, 11, 5) },
+				{ date: new Date(2026, 11, 6) }
+			]}
+		/>
+	</section>
+
+	<section class="flex flex-col gap-6">
+		<h2 class="text-h2">Page parts</h2>
+		<BackLink href={here}>Back to task feed</BackLink>
+		<Notice variant="success" title="Visit accepted">
+			Maria and her family got an SMS with your name and the time.
+		</Notice>
+		<Notice variant="danger" title="In an emergency">
+			Call 144 for an ambulance first. Then press Emergency contact at the top of the page.
+		</Notice>
+		<div class="grid items-start gap-6 @3xl:grid-cols-2">
+			<DetailList
+				layout="columns"
+				items={[
+					{ label: 'When', value: 'Tue 1 Dec, 14:00–15:00 (1 hour)' },
+					{ label: 'Area', value: 'Linz-Urfahr, 1.2 km from you' }
+				]}
+			/>
+			<DetailList
+				items={[
+					{ label: 'When', value: 'Tue 1 Dec, 14:00–15:00' },
+					{ label: 'Meeting point', value: 'Hauptstraße 12, 4040 Linz, front door' }
+				]}
 			/>
 		</div>
 	</section>

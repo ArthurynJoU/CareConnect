@@ -4,16 +4,19 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import type { ResolvedPathname } from '$app/types';
 	import { plannedRoutes as routes } from '#lib/routes.js';
 	import Phone from '@lucide/svelte/icons/phone';
 	import Button from './Button.svelte';
 
 	type Props = {
 		user?: { name: string; initials: string };
+		/** Where the logo links for a logged-in user (their role's dashboard). */
+		homeHref?: ResolvedPathname;
 		class?: string;
 	};
 
-	let { user, class: className }: Props = $props();
+	let { user, homeHref, class: className }: Props = $props();
 </script>
 
 <header
@@ -23,7 +26,7 @@
 	]}
 >
 	<a
-		href={user ? routes.dashboard : resolve('/')}
+		href={user ? (homeHref ?? routes.dashboard) : resolve('/')}
 		class="text-body leading-8.5 font-bold text-primary md:text-logo"
 	>
 		CareConnect

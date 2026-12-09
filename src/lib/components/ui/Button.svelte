@@ -1,6 +1,6 @@
 <!--
 	Figma: Button/Primary, Button/Secondary, Button/Emergency (danger), Button/Voice note (secondary + icon).
-	Renders an <a> when `href` is set, otherwise a <button>.
+	Renders an <a> when `href` is set (an app path, or `tel:` to call), otherwise a <button>.
 -->
 <script lang="ts">
 	import type { ResolvedPathname } from '$app/types';
@@ -18,7 +18,7 @@
 		children: Snippet;
 	} & (
 		| (HTMLButtonAttributes & { href?: undefined })
-		| (Omit<HTMLAnchorAttributes, 'href'> & { href: ResolvedPathname })
+		| (Omit<HTMLAnchorAttributes, 'href'> & { href: ResolvedPathname | `tel:${string}` })
 	);
 
 	let {

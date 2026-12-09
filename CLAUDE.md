@@ -40,6 +40,12 @@ There is no test runner yet. Add one (e.g. `npx sv add vitest` or `playwright`) 
 - **`/dev/components`** shows every component and variant, with a light/dark switch. It only works under `npm run dev` and returns a 404 in production. Add new components and variants there.
 - Copy is still English literals; there is no i18n yet.
 
+## Pages
+
+- Figma has desktop (1440) and mobile (390) frames per screen; layout between them is ours to decide. Pages build mobile-first and switch with `md:`/`lg:`; sections inside a page use container queries (`@container` on `<main>`, then `@lg:`, `@2xl:`…), because the sidebar changes the space they get.
+- Each area has a layout with its navigation: `src/routes/volunteer/+layout.svelte` holds the header, the sidebar (from `lg`) and the bottom tab bar (below `lg`). Data is mocked in `+layout.ts` / `+page.ts` until there is a backend; `[id]` routes look the id up in an inline map and `error(404)` otherwise. Buttons without a backend action (Accept, Send report) just navigate to the next screen so the flow can be clicked through.
+- Check new pages at 390, 768, 1024 and 1440 for horizontal overflow; the 24px type leaves little room.
+
 ## Code style
 
 Prettier: tabs, single quotes, no trailing commas, print width 100. ESLint uses typescript-eslint's type-checked rules (`recommendedTypeChecked`) plus `eslint-plugin-svelte`, so lint can catch type-level issues. `npm run lint` and `npm run check` should both pass before committing.
