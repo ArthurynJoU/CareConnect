@@ -1,2 +1,91 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
+
+/*
+ * CareConnect design tokens, from the Figma library collection "CareConnect tokens".
+ * Sizes are 1:1 with the design: 24px is the smallest text, controls are 60px tall.
+ *
+ * Colors use light-dark(), so each token is defined once. The mode follows the system
+ * setting; <html data-theme="light|dark"> forces one.
+ *
+ * Tailwind's default palette, text scale and radii are removed, so only these tokens exist.
+ */
+@theme {
+	--color-*: initial;
+	/* Figma name in brackets */
+	--color-canvas: light-dark(#f4f6f5, #111816); /* color/bg */
+	--color-surface: light-dark(#ffffff, #1a2321); /* color/surface */
+	--color-line: light-dark(#c9d6d1, #3a4a46); /* color/border */
+	--color-ink: light-dark(#173430, #e6efec); /* color/text */
+	--color-ink-muted: light-dark(#46605a, #a9bcb6); /* color/text-muted */
+	--color-primary: light-dark(#236b60, #5cc4aa);
+	--color-primary-soft: light-dark(#e3f0ea, #1e3a34);
+	--color-on-primary: light-dark(#ffffff, #0e1f1b);
+	--color-danger: light-dark(#a12828, #ff8a80);
+	--color-danger-soft: light-dark(#fbe6e4, #3a1f1e);
+	--color-warning: light-dark(#7a4e00, #f2c14e);
+	--color-warning-soft: light-dark(#fff1d2, #3a3018);
+	--color-info: light-dark(#1f4e8c, #8ab4f8);
+	--color-info-soft: light-dark(#e4edfa, #1c2a40);
+
+	--radius-*: initial;
+	--radius-sm: 8px; /* radius/sm */
+	--radius-md: 12px; /* radius/md */
+	--radius-lg: 16px; /* radius/lg */
+	--radius-full: 9999px;
+
+	/* Spacing uses Tailwind's 4px scale: space/xs..2xl = 2, 3, 4, 6, 8, 12. */
+
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+	/*
+	 * One token per Figma text style; each sets size, line height and weight,
+	 * so don't add font-* classes on top. Figma style name in brackets.
+	 */
+	--text-*: initial;
+	--text-h1: 2.5rem; /* Heading/H1 desktop */
+	--text-h1--line-height: 3rem;
+	--text-h1--font-weight: 700;
+	--text-h2: 1.875rem; /* Heading/H2 */
+	--text-h2--line-height: 2.375rem;
+	--text-h2--font-weight: 600;
+	--text-h3: 1.625rem; /* Heading/H3 */
+	--text-h3--line-height: 2.125rem;
+	--text-h3--font-weight: 600;
+	--text-body: 1.5rem; /* Body/Regular */
+	--text-body--line-height: 2.25rem;
+	--text-body--font-weight: 400;
+	--text-body-strong: 1.5rem; /* Body/Strong */
+	--text-body-strong--line-height: 2.25rem;
+	--text-body-strong--font-weight: 600;
+	--text-label: 1.5rem; /* Body/Label */
+	--text-label--line-height: 2rem;
+	--text-label--font-weight: 500;
+	--text-button: 1.5rem; /* Button */
+	--text-button--line-height: 2rem;
+	--text-button--font-weight: 600;
+	--text-logo: 1.875rem; /* Logo */
+	--text-logo--line-height: 2.25rem;
+	--text-logo--font-weight: 700;
+}
+
+@layer base {
+	:root {
+		color-scheme: light dark;
+	}
+	:root[data-theme='light'] {
+		color-scheme: light;
+	}
+	:root[data-theme='dark'] {
+		color-scheme: dark;
+	}
+
+	body {
+		@apply bg-canvas font-sans text-body text-ink antialiased;
+	}
+
+	:focus-visible {
+		outline: 3px solid var(--color-primary);
+		outline-offset: 2px;
+	}
+}
