@@ -1,5 +1,6 @@
 <!-- Open visit request (Figma: Desktop / 03 Task & Patient Overview – open). -->
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Lock from '@lucide/svelte/icons/lock';
 	import BackLink from '#lib/components/ui/BackLink.svelte';
@@ -49,11 +50,8 @@
 		</Card>
 	</div>
 
-	<!-- No logic yet: accepting just opens the visit with the "Visit accepted" banner. -->
-	<Button
-		href={resolve('/volunteer/visits/[id]?accepted', { id: task.visitId })}
-		class="self-start @max-lg:w-full"
-	>
-		Accept visit
-	</Button>
+	<!-- The accept action sends the demo SMS, then opens the visit with the "Visit accepted" banner. -->
+	<form method="POST" action="?/accept" use:enhance class="flex">
+		<Button type="submit" class="self-start @max-lg:w-full">Accept visit</Button>
+	</form>
 </div>
