@@ -52,4 +52,4 @@ Prettier: tabs, single quotes, no trailing commas, print width 100. ESLint uses 
 
 ## GitHub
 
-Remote is `ArthurynJoU/CareConnect`. Use the `Misha0q` gh account for PRs (`GH_TOKEN=$(gh auth token --user Misha0q) gh pr create ...`). The active account has no push access.
+Remote is `ArthurynJoU/CareConnect`.
