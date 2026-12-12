@@ -9,6 +9,7 @@
 	import MetricCard from '#lib/components/ui/MetricCard.svelte';
 	import TaskCard from '#lib/components/ui/TaskCard.svelte';
 	import VisitRow from '#lib/components/ui/VisitRow.svelte';
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 
@@ -64,10 +65,16 @@
 			{...data.suggestion}
 			href={resolve('/volunteer/tasks/[id]', { id: data.suggestion.id })}
 		/>
-		<div class="flex flex-col gap-4 @lg:flex-row">
-			<Button class="@max-lg:w-full">Accept</Button>
+		<!-- Accept posts to the task page's accept action (sends the demo SMS, opens the visit). -->
+		<form
+			method="POST"
+			action="{resolve('/volunteer/tasks/[id]', { id: data.suggestion.id })}?/accept"
+			use:enhance
+			class="flex flex-col gap-4 @lg:flex-row"
+		>
+			<Button type="submit" class="@max-lg:w-full">Accept</Button>
 			<Button variant="secondary" class="@max-lg:w-full">Decline</Button>
-		</div>
+		</form>
 	</section>
 
 	<section aria-labelledby="visits-heading" class="flex flex-col gap-4">
