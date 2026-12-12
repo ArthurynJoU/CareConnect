@@ -1,0 +1,22 @@
+﻿# Local database for CareConnect (development only)
+# Start:  docker compose up -d
+# Stop:   docker compose down
+# Reset (deletes all data, re-runs the schema): docker compose down -v
+
+services:
+  db:
+    image: pgvector/pgvector:pg17          # PostgreSQL 17 with the pgvector extension
+    container_name: careconnect-db
+    environment:
+      POSTGRES_DB: careconnect
+      POSTGRES_USER: careconnect
+      POSTGRES_PASSWORD: careconnect       # local only, never use this password on a server
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Runs once, when the database is created for the first time
+      - ./careconnect_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+volumes:
+  db-data:
