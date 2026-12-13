@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Sparkles, Users } from "lucide-react";
+import {
+  CheckCircle2, Sparkles, Users } from "lucide-react";
 import {
   fullName,
   genders,
@@ -252,7 +253,10 @@ export function Suggest() {
                   )}
                 </div>
                 {v.offers.includes(r.volunteer) ? (
-                  <span>Sent</span>
+                  <span className="status confirmed">
+                    <CheckCircle2 size={16} aria-hidden />
+                    Sent
+                  </span>
                 ) : (
                   <input
                     type="checkbox"
@@ -270,7 +274,7 @@ export function Suggest() {
             ))}
             <Area
               name="note"
-              label="Note for the volunteer (optional)"
+              label="Note for the volunteer"
               placeholder="For example: You already know Maria, she would be happy to see you."
             />
             <p className="muted">

@@ -39,10 +39,23 @@ body {
   --yellow: #fff1d2;
   --head: 82px;
   --gutter: clamp(24px, 3.8vw, 64px);
-  --side: 288px;
+  --side: 340px; /* wide enough for "Community task feed" at 24 px */
+  /* Text sizes (Exercises 8 and 12): key text at least 18 pt = 24 px; secondary text 20 px.
+     Every font-size in this file uses one of these. (Not --text: that is the text colour.) */
+  --fs-text: 1.5rem; /* 24 px: body text, labels, inputs, buttons, navigation, status labels */
+  --fs-small: 1.25rem; /* 20 px: hints and meta lines under titles */
+  --fs-h3: 1.625rem; /* 26 px */
+  --fs-h2: 1.875rem; /* 30 px */
+  --fs-h1: 2.5rem; /* 40 px */
+  --fs-display: 3rem; /* 48 px: the Welcome title */
+  /* Target sizes */
+  --button-height: 60px; /* buttons and form controls */
+  --target-min: 44px; /* small buttons, icon buttons, navigation items */
+  --check-size: 28px; /* checkboxes and radio buttons */
+  --target-gap: 12px; /* space between targets in a row */
   background: var(--bg);
   color: var(--text);
-  font-size: 1.0625rem;
+  font-size: var(--fs-text);
   line-height: 1.5;
   min-height: 100vh;
   min-height: 100dvh;
@@ -129,18 +142,18 @@ h3 {
   line-height: 1.25;
 }
 h1 {
-  font-size: clamp(1.875rem, 2.7vw, 2.375rem);
+  font-size: var(--fs-h1);
   font-weight: 700;
 }
 h2 {
-  font-size: 1.45rem;
+  font-size: var(--fs-h2);
   font-weight: 650;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 h3 {
-  font-size: 1.1875rem;
+  font-size: var(--fs-h3);
   font-weight: 650;
 }
 strong,
@@ -151,14 +164,14 @@ legend {
 }
 input::placeholder,
 textarea::placeholder {
-  color: var(--muted);
-  opacity: 0.73;
+  color: var(--muted); /* full colour: 6.8:1 on white (WCAG AA) */
+  opacity: 1;
 }
 .muted {
   color: var(--muted);
 }
 .fine {
-  font-size: 0.9375rem;
+  font-size: var(--fs-small);
 }
 hr {
   height: 1px;
@@ -216,7 +229,7 @@ summary {
   align-items: center;
 }
 .row {
-  gap: 8px;
+  gap: var(--target-gap);
 }
 .spread {
   justify-content: space-between;
@@ -225,7 +238,7 @@ summary {
 }
 .actions {
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--target-gap);
 }
 .grow {
   flex: 1;
@@ -235,6 +248,9 @@ summary {
 .option span > span {
   display: block;
   margin-top: 3px;
+}
+.grow > span.spread {
+  display: flex; /* name on the left, percentage on the right (Suggest) */
 }
 .link {
   display: inline-flex;
@@ -261,12 +277,12 @@ summary {
 .btn {
   display: inline-flex;
   justify-content: center;
-  min-height: 48px;
+  min-height: var(--button-height);
   border-radius: 10px;
   background: var(--brand);
   color: var(--onbrand);
   font-weight: 600;
-  font-size: 1.03125rem;
+  font-size: var(--fs-text);
   gap: 10px;
   line-height: 1.35;
   padding: 11px 22px;
@@ -296,16 +312,16 @@ summary {
   background: transparent;
   color: var(--brand);
   padding: 4px;
-  min-height: 32px;
+  min-height: var(--target-min);
 }
 .btn.plain:hover:not(:disabled) {
   background: none;
   text-decoration: underline;
 }
 .btn.slim {
-  min-height: 40px;
+  min-height: var(--target-min);
   padding: 8px 14px;
-  font-size: 0.9375rem;
+  font-size: var(--fs-text);
 }
 .btn.red,
 .red {
@@ -333,8 +349,8 @@ summary {
 .square {
   justify-content: center;
   color: var(--brand);
-  height: 44px;
-  width: 44px;
+  height: var(--target-min);
+  width: var(--target-min);
   border-radius: 9px;
   flex-shrink: 0;
 }
@@ -349,7 +365,7 @@ summary {
   z-index: 10;
 }
 .logo {
-  font-size: 1.75rem;
+  font-size: var(--fs-h2);
   line-height: 1;
   letter-spacing: -0.045em;
   font-weight: 730;
@@ -364,14 +380,14 @@ summary {
 .toplinks {
   margin-left: auto;
   gap: clamp(20px, 2.4vw, 36px);
-  font-size: 1.0625rem;
+  font-size: var(--fs-text);
   font-weight: 500;
   white-space: nowrap;
 }
 .toplinks .btn {
-  min-height: 46px;
+  min-height: var(--target-min);
   padding: 10px 19px;
-  font-size: 1rem;
+  font-size: var(--fs-text);
 }
 .toplinks .emergency {
   border-color: color-mix(in srgb, var(--red) 85%, transparent);
@@ -391,7 +407,7 @@ footer {
   justify-content: space-between;
   color: var(--muted);
   gap: 22px;
-  font-size: 1rem;
+  font-size: var(--fs-text);
 }
 footer nav {
   gap: 30px;
@@ -431,7 +447,7 @@ main.login {
   gap: 26px;
 }
 .login h1 {
-  font-size: 2.25rem;
+  font-size: var(--fs-h1);
 }
 .login [data-slot="card"] {
   padding: 32px 34px;
@@ -442,20 +458,20 @@ main.login {
   gap: 24px;
 }
 .login input {
-  min-height: 56px;
+  min-height: var(--button-height);
 }
 .login .btn {
-  min-height: 54px;
+  min-height: var(--button-height);
   margin-top: 4px;
-  font-size: 1.125rem;
+  font-size: var(--fs-text);
 }
 .login .field .link {
-  font-size: 0.96875rem;
+  font-size: var(--fs-text);
 }
 .signupLine {
   text-align: center;
   color: var(--muted);
-  font-size: 1.0625rem;
+  font-size: var(--fs-text);
 }
 .signupLine .link {
   margin-left: 3px;
@@ -491,7 +507,7 @@ form.stack {
 .field label,
 label.field,
 legend {
-  font-size: 1.0625rem;
+  font-size: var(--fs-text);
 }
 .field .spread {
   gap: 4px 16px;
@@ -507,12 +523,12 @@ textarea {
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 50px;
+  min-height: var(--button-height);
   background: var(--surface);
   border: 1px solid var(--field);
   border-radius: 10px;
   color: var(--text);
-  font-size: 1.0625rem;
+  font-size: var(--fs-text);
   font-weight: 400;
   line-height: 1.45;
   padding: 12px 15px;
@@ -527,6 +543,7 @@ select {
   padding-right: 42px;
 }
 input:not([type="checkbox"], [type="radio"]):focus,
+input:not([type="checkbox"], [type="radio"]):focus-within, /* the calendar button inside date/time */
 textarea:focus,
 select:focus {
   border-color: var(--brand);
@@ -560,8 +577,8 @@ select + svg {
   right: 6px;
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: var(--target-min);
+  height: var(--target-min);
   border-radius: 8px;
 }
 .eye:hover {
@@ -574,12 +591,10 @@ select + svg {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
-.filters {
-  grid-template-columns: 1.65fr 1fr auto;
-  align-items: end;
-}
+/* At 24 px, four filters and a button do not fit in one row: two columns. */
+.filters,
 .filters.wide {
-  grid-template-columns: 1.65fr 1fr 1fr 1fr auto;
+  align-items: end;
 }
 fieldset {
   border: 0;
@@ -591,14 +606,14 @@ legend {
 input[type="checkbox"],
 input[type="radio"] {
   flex: none;
-  width: 21px;
-  height: 21px;
+  width: var(--check-size);
+  height: var(--check-size);
   margin: 0;
 }
 .check {
   align-items: flex-start;
   gap: 12px;
-  font-size: 1rem;
+  font-size: var(--fs-text);
   font-weight: 400;
 }
 .check input {
@@ -628,7 +643,7 @@ input[type="radio"] {
   color: var(--brand);
 }
 .option .muted {
-  font-size: 1rem;
+  font-size: var(--fs-small);
 }
 .option input {
   margin-left: auto;
@@ -660,7 +675,7 @@ input[type="radio"] {
   box-shadow: 0 6px 26px #1734301c;
   width: max-content;
   max-width: calc(100vw - 32px);
-  font-size: 1rem;
+  font-size: var(--fs-text);
 }
 .toast.error {
   background: var(--red);
@@ -668,6 +683,8 @@ input[type="radio"] {
 .toast button {
   color: inherit;
   margin-left: 10px;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   display: grid;
   place-items: center;
 }
@@ -690,7 +707,7 @@ input[type="radio"] {
   border-radius: 50%;
   background: var(--soft);
   color: var(--brand);
-  font-size: 1.0625rem;
+  font-size: var(--fs-small);
   font-weight: 650;
   line-height: 1;
 }
@@ -744,9 +761,9 @@ aside nav {
   width: 100%;
   padding: 14px 15px;
   gap: 13px;
-  min-height: 52px;
+  min-height: var(--target-min);
   white-space: nowrap;
-  font-size: 1.03125rem;
+  font-size: var(--fs-text);
   line-height: 1.25;
   border-radius: 10px;
   font-weight: 500;
@@ -782,11 +799,11 @@ aside nav {
   padding: 22px;
 }
 .metrics strong {
-  font-size: 2rem;
+  font-size: var(--fs-h1);
   line-height: 1.2;
 }
 .badges strong {
-  font-size: 1.125rem;
+  font-size: var(--fs-h3);
 }
 .badges svg {
   color: var(--muted);
@@ -800,7 +817,7 @@ aside nav {
   color: var(--brand);
 }
 .badges .muted {
-  font-size: 1rem;
+  font-size: var(--fs-small);
 }
 .empty {
   flex-direction: row;
@@ -853,7 +870,7 @@ aside nav {
   gap: 5px;
 }
 .details .detail {
-  grid-template-columns: minmax(155px, 26%) 1fr;
+  grid-template-columns: minmax(200px, 30%) 1fr;
   gap: 18px;
   padding: 16px 0;
 }
@@ -916,11 +933,11 @@ details .link {
   color: var(--brand);
   text-transform: uppercase;
   line-height: 1.1;
-  font-size: 0.875rem;
+  font-size: var(--fs-small);
   flex: none;
 }
 .stamp strong {
-  font-size: 1.45rem;
+  font-size: var(--fs-h2);
 }
 .status {
   background: var(--soft);
@@ -930,7 +947,7 @@ details .link {
   padding: 6px 10px;
   color: var(--brand);
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: var(--fs-text);
 }
 .cancelled,
 .declined {
@@ -971,10 +988,10 @@ details .link {
   gap: 4px;
 }
 .week strong {
-  font-size: 1.375rem;
+  font-size: var(--fs-h3);
 }
 .week .fine {
-  font-size: 0.875rem;
+  font-size: var(--fs-text);
   min-height: 21px;
 }
 .week .today,
@@ -986,6 +1003,29 @@ details .link {
 .week button[aria-pressed="true"] {
   background: var(--brand);
   color: var(--onbrand);
+}
+/* Required fields: "*" after the label, and one note at the top of each form */
+.req {
+  display: none; /* only in forms: a filter like "Show" is not a field to fill in */
+  color: var(--red);
+  font-weight: 700;
+}
+form .req {
+  display: inline;
+}
+.requiredNote {
+  font-size: var(--fs-small);
+}
+form:not(:has([required])) > .requiredNote {
+  display: none;
+}
+/* Radio groups and checkboxes that need an answer (the alternative text "" hides the * from
+   screen readers; the inputs are required) */
+fieldset:has(input[required]) > legend::after,
+label.check:has(input[required])::after {
+  content: " *" / "";
+  color: var(--red);
+  font-weight: 700;
 }
 /* My visits (Figma 05): a day with visits gets a border, a day with only cancelled visits is red */
 .week button.hasVisit {
@@ -1000,6 +1040,11 @@ details .link {
 }
 .week button.cancelledDay .fine {
   color: var(--red);
+}
+.week .dayNote {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .week button[aria-pressed="true"] .fine {
   color: inherit;
@@ -1025,11 +1070,11 @@ div.welcome {
   padding: 32px 0;
 }
 div.welcome h1 {
-  font-size: 2.5rem;
+  font-size: var(--fs-display);
   line-height: 1.15;
 }
 .lead {
-  font-size: 1.25rem;
+  font-size: var(--fs-h3);
   color: var(--muted);
 }
 .cards3 {
@@ -1071,24 +1116,20 @@ div.welcome h1 {
     grid-template-columns: 1fr;
   }
   div.welcome h1 {
-    font-size: 2rem;
+    font-size: var(--fs-h1);
   }
 }
 @media (max-width: 1050px) {
   .app {
     --gutter: 28px;
-    --side: 254px;
+    --side: 320px;
     --head: 76px;
   }
   .toplinks {
     gap: 19px;
-    font-size: 1rem;
   }
   .toplinks .btn {
     padding-inline: 15px;
-  }
-  .logo {
-    font-size: 1.5625rem;
   }
   .logo svg {
     width: 32px;
@@ -1100,12 +1141,8 @@ div.welcome h1 {
   .metrics [data-slot="card"] {
     padding: 17px;
   }
-  .metrics .muted {
-    font-size: 0.9375rem;
-  }
   .navitem {
     padding-inline: 12px;
-    font-size: 0.96875rem;
     gap: 10px;
   }
   aside {
@@ -1167,7 +1204,6 @@ div.welcome h1 {
     grid-row: 1/3;
   }
   .status {
-    font-size: 0.875rem;
     grid-column: 2;
   }
   .signed.expanded .pair {
@@ -1178,7 +1214,6 @@ div.welcome h1 {
   .app {
     --gutter: 20px;
     --head: 70px;
-    font-size: 1rem;
   }
   .signed,
   .signed.collapsed {
@@ -1193,7 +1228,6 @@ div.welcome h1 {
     gap: 12px;
   }
   .logo {
-    font-size: 1.4375rem;
     gap: 6px;
   }
   .logo svg {
@@ -1203,7 +1237,6 @@ div.welcome h1 {
   .accountLink .avatar {
     width: 39px;
     height: 39px;
-    font-size: 0.9375rem;
   }
   aside {
     padding: 16px 8px;
@@ -1220,7 +1253,7 @@ div.welcome h1 {
     z-index: 7;
   }
   .navitem {
-    min-height: 46px;
+    min-height: var(--target-min);
   }
   main,
   .signed main {
@@ -1244,9 +1277,6 @@ div.welcome h1 {
     align-items: center;
     justify-content: space-between;
   }
-  .metrics strong {
-    font-size: 1.5rem;
-  }
   .badges [data-slot="card"] {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1254,9 +1284,6 @@ div.welcome h1 {
   }
   .badges svg {
     grid-row: 1/3;
-  }
-  .badges strong {
-    font-size: 1.0625rem;
   }
   .details .detail {
     grid-template-columns: 1fr;
@@ -1270,30 +1297,17 @@ div.welcome h1 {
     flex-direction: column-reverse;
     padding: 22px;
     gap: 16px;
-    font-size: 0.9375rem;
   }
   footer nav {
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px 18px;
   }
-  h2 {
-    font-size: 1.3rem;
-  }
   .notice .btn {
     margin-left: 0;
   }
   .actions .btn {
     padding-inline: 14px;
-  }
-  .week button {
-    font-size: 0.875rem;
-  }
-  .week strong {
-    font-size: 1.0625rem;
-  }
-  .week .fine {
-    font-size: 0.8125rem;
   }
   .week button {
     padding: 8px 0;
@@ -1308,8 +1322,8 @@ div.welcome h1 {
     display: none;
   }
   .toplinks .emergency {
-    min-height: 40px;
-    width: 40px;
+    min-height: var(--target-min);
+    width: var(--target-min);
     padding: 0;
   }
   .signed .toplinks,
@@ -1319,10 +1333,6 @@ div.welcome h1 {
   .toplinks .emergency svg {
     height: 19px;
     width: 19px;
-  }
-  .login h1,
-  h1 {
-    font-size: 1.875rem;
   }
   .login .login {
     gap: 20px;
@@ -1343,27 +1353,11 @@ div.welcome h1 {
     padding: 0;
     gap: 0;
   }
-  .field label,
-  label.field,
-  legend,
-  input:not([type="checkbox"], [type="radio"]),
-  select,
-  textarea,
-  .btn {
-    font-size: 1rem;
-  }
-  .login .field .link {
-    font-size: 0.875rem;
-  }
   .login input {
     min-height: 52px;
   }
   .login .btn {
     min-height: 50px;
-    font-size: 1.0625rem;
-  }
-  .signupLine {
-    font-size: 1rem;
   }
   .signupLine .link svg {
     display: none;
@@ -1371,9 +1365,6 @@ div.welcome h1 {
   .option {
     padding: 16px;
     gap: 12px;
-  }
-  .option .muted {
-    font-size: 0.9375rem;
   }
   .filters,
   .filters.wide,
@@ -1393,33 +1384,17 @@ div.welcome h1 {
     padding: 10px 13px;
     min-height: 44px;
   }
-  .signed h1 {
-    font-size: 1.625rem;
-  }
-  .signed h2 {
-    font-size: 1.1875rem;
-  }
   .week {
     gap: 2px;
     margin: 0 -6px;
-  }
-  .week button {
-    font-size: 0.75rem;
-  }
-  .week strong {
-    font-size: 1rem;
   }
   .visitRow {
     padding: 13px 10px;
     gap: 8px 12px;
   }
-  .visitRow .fine {
-    font-size: 0.875rem;
-  }
   .stamp {
     width: 48px;
     height: 57px;
-    font-size: 0.8125rem;
   }
   .line {
     gap: 8px;
@@ -1428,7 +1403,6 @@ div.welcome h1 {
   .line .avatar {
     width: 36px;
     height: 36px;
-    font-size: 0.875rem;
   }
   .line .grow {
     min-width: 100px;
@@ -1443,18 +1417,12 @@ div.welcome h1 {
   .signed .field .spread {
     gap: 6px;
   }
-  .signed .field .spread .link {
-    font-size: 0.875rem;
-  }
   summary {
     padding: 16px;
   }
   details p,
   details .link {
     margin: 0 16px 16px;
-  }
-  .signed .logo {
-    font-size: 1.25rem;
   }
   .signed .logo svg {
     height: 25px;
@@ -1470,9 +1438,6 @@ div.welcome h1 {
   }
   .login .field .spread {
     flex-wrap: wrap;
-  }
-  .login .field .link {
-    font-size: 0.8125rem;
   }
   .login [data-slot="card"] {
     padding: 18px 15px;

@@ -138,6 +138,13 @@ export function Empty({
     </Card>
   );
 }
+/** " *" after the label of a required field. Hidden from screen readers: the field's
+ * `required` attribute already says it. */
+const Star = () => (
+  <span className="req" aria-hidden="true">
+    {" *"}
+  </span>
+);
 export function Field({
   label,
   hint,
@@ -157,7 +164,10 @@ export function Field({
   return (
     <div className="field">
       <div className="spread">
-        <label htmlFor={id}>{label}</label>
+        <label htmlFor={id}>
+          {label}
+          {props.required !== false && <Star />}
+        </label>
         {action}
       </div>
       <div
@@ -215,7 +225,10 @@ export function Area({
 }: ComponentProps<"textarea"> & { label: string }) {
   return (
     <label className="field">
-      {label}
+      <span>
+        {label}
+        {props.required && <Star />}
+      </span>
       <Textarea maxLength={2500} rows={3} {...props} />
     </label>
   );
@@ -227,7 +240,10 @@ export function Select({
 }: ComponentProps<"select"> & { label: string }) {
   return (
     <label className="field">
-      {label}
+      <span>
+        {label}
+        {props.required !== false && <Star />}
+      </span>
       <span className="control">
         <select required {...props}>
           {children}
@@ -253,6 +269,8 @@ export function Form({
   }
   return (
     <form className={"stack " + className} onSubmit={send} {...props}>
+      {/* Hidden by CSS in forms without a required field (form:not(:has([required]))) */}
+      <p className="requiredNote muted">Fields marked with * are required.</p>
       {children}
     </form>
   );

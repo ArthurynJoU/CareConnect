@@ -130,6 +130,8 @@ export function Dashboard() {
       </Heading>
       {me.role === "volunteer" ? (
         <>
+          {/* My badges first, before the numbers */}
+          <Badges done={done} />
           <Metrics
             items={[
               ["Upcoming visits", next.length],
@@ -172,7 +174,6 @@ export function Dashboard() {
           >
             <Visits items={next.slice(0, 3)} empty="No upcoming visits." />
           </Section>
-          <Badges done={done} />
         </>
       ) : me.role === "family" ? (
         <>
@@ -600,7 +601,7 @@ export function Request() {
           />
           <Area
             name="description"
-            label="Description (optional)"
+            label="Description"
             defaultValue={data.description}
           />
           <p className="muted fine">
@@ -622,7 +623,7 @@ export function Request() {
           }}
         >
           <SkillChecks
-            legend="Which skills would help? (optional)"
+            legend="Which skills would help?"
             checked={(s) => data["skill:" + s] === "on"}
           />
           <div className="actions">

@@ -10,7 +10,9 @@ import {
   startOfWeek,
 } from "date-fns";
 import {
+  CalendarCheck,
   CalendarDays,
+  CircleX,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -58,11 +60,11 @@ export const when = (v: Visit) =>
 export function Visits({
   items,
   empty = "No visits yet.",
-  badgeBelow = false,
+  badgeBelow = true,
 }: {
   items: Visit[];
   empty?: string;
-  /** My visits (Figma): the status badge under the title instead of on the right. */
+  /** The status badge under the title (default: with 24 px text it does not fit on the right). */
   badgeBelow?: boolean;
 }) {
   const { view } = useCare();
@@ -358,14 +360,19 @@ export function Schedule() {
               >
                 <span>{format(date, "EEE")}</span>
                 <strong>{format(date, "d")}</strong>
-                <span className="fine">
-                  {active
-                    ? active === 1
-                      ? "1 visit"
-                      : active + " visits"
-                    : that.length
-                      ? "Cancelled"
-                      : null}
+                <span className="fine dayNote">
+                  {/* Status = colour + icon + text */}
+                  {active ? (
+                    <>
+                      <CalendarCheck size={18} aria-hidden />
+                      {active === 1 ? "1 visit" : active + " visits"}
+                    </>
+                  ) : that.length ? (
+                    <>
+                      <CircleX size={18} aria-hidden />
+                      Cancelled
+                    </>
+                  ) : null}
                 </span>
               </button>
             );
@@ -449,7 +456,7 @@ function ReportForm({ v }: { v: Visit }) {
               </label>
             ))}
           </fieldset>
-          <Area label="Notes for the family (optional)" name="notes" rows={5} />
+          <Area label="Notes for the family" name="notes" rows={5} />
           <Btn type="submit">Submit report</Btn>
         </Form>
       </Card>

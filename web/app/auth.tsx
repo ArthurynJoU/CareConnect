@@ -240,7 +240,7 @@ export function PersonFields({
       <Card>
         <h2>Visit notes</h2>
         <p className="muted">
-          Optional. Managers and assigned volunteers can read these notes.
+          Managers and assigned volunteers can read these notes.
         </p>
         {fields.map(([name, label]) => (
           <Area
@@ -330,19 +330,19 @@ function VolunteerFields({ values }: { values?: Partial<Member> }) {
         />
       </div>
       <SkillChecks
-        legend="Skills (optional)"
+        legend="Skills"
         checked={(s) =>
           saved?.["skill:" + s] === "on" || !!values?.skillList?.includes(s)
         }
       />
       <Area
-        label="Interests (optional)"
+        label="Interests"
         name="interests"
         placeholder="Hobbies and topics you like to talk about"
         defaultValue={values?.interests}
       />
       <Area
-        label="Why do you want to help? (optional)"
+        label="Why do you want to help?"
         name="motivation"
         defaultValue={values?.motivation}
       />
