@@ -11,15 +11,12 @@ import {
   PanelLeftOpen,
   Phone,
   HeartHandshake,
-  LogOut,
   Menu,
   X,
   FileText,
   CheckCircle2,
   AlertCircle,
-  MessagesSquare,
   CalendarPlus,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -32,17 +29,15 @@ import {
 import {
   useCare,
   Context,
-  Btn,
   Link,
-  Card,
   type Result,
   type Data,
 } from "./ui";
-import { Login, Register } from "./auth";
-import { Emergency, About, Privacy, Contact, Guides, Account } from "./general";
+import { Login, Register, Thanks } from "./auth";
+import { Emergency, About, Privacy, Contact, Guides, Account, Welcome } from "./general";
 import { Dashboard, People, Profile, Request } from "./home";
 import { Feed, Schedule, VisitDetails, Reports } from "./visits";
-import { Coordination, Suggest, Organisation } from "./manager";
+import { Coordination, Suggest, Organisation, VolunteerProfile } from "./manager";
 
 type NavItem = [string, string, LucideIcon];
 const pages: Record<Role, NavItem[]> = {
@@ -71,8 +66,10 @@ const links = [
   ["privacy", "Privacy"],
 ];
 const publicPages: Record<string, () => React.ReactNode> = {
+  welcome: Welcome,
   login: Login,
   register: Register,
+  thanks: Thanks,
   emergency: Emergency,
   privacy: Privacy,
   about: About,
@@ -94,11 +91,13 @@ const privatePages: Record<string, () => React.ReactNode> = {
   visit: VisitDetails,
   report: VisitDetails,
   cancel: VisitDetails,
+  cancelled: VisitDetails,
   decline: VisitDetails,
   reports: Reports,
   feed: Feed,
   coordination: Coordination,
   suggest: Suggest,
+  volunteer: VolunteerProfile,
   organisation: Organisation,
   reject: VisitDetails,
 };
@@ -123,7 +122,7 @@ function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
           <Toggle />
         </button>
       )}
-      <Link kind="logo" to={me ? "dashboard" : "login"}>
+      <Link kind="logo" to={me ? "dashboard" : "welcome"}>
         <HeartHandshake strokeWidth={2.2} />
         CareConnect
       </Link>
@@ -192,20 +191,21 @@ function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
   );
 }
 function Sidebar({ open, close }: { open: boolean; close: () => void }) {
-  const { me, run, go, route } = useCare();
+  // Account and Log out are not here: the name in the header opens the account page.
+  const { me, route } = useCare();
   const items: NavItem[] = [["dashboard", "Dashboard", LayoutDashboard]];
-  if (me.role === "manager" && me.status !== "approved")
-    items.push(["contact", "Contact", MessagesSquare]);
-  else items.push(...pages[me.role]);
+  items.push(...pages[me.role]);
   const active =
     (
       {
         edit: "people",
         person: "people",
         suggest: "coordination",
+        volunteer: "coordination",
         guide: "guides",
         report: "schedule",
         cancel: "schedule",
+        cancelled: "schedule",
         decline: "schedule",
         reject: "coordination",
         visit: me.role === "manager" ? "coordination" : "schedule",
@@ -235,28 +235,6 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
               <span>{label}</span>
             </Link>
           ))}
-          <hr />
-          <Link
-            to="account"
-            kind="navitem"
-            title="Account"
-            aria-label="Account"
-            aria-current={route === "account" ? "page" : undefined}
-          >
-            <UserRound />
-            <span>Account</span>
-          </Link>
-          <button
-            className="navitem"
-            title="Sign out"
-            aria-label="Sign out"
-            onClick={async () => {
-              if (await run("logout")) go("login");
-            }}
-          >
-            <LogOut />
-            <span>Sign out</span>
-          </button>
         </nav>
       </aside>
     </>
@@ -321,8 +299,11 @@ export default function App() {
   }, [notify]);
   useEffect(() => {
     const sync = () => {
-      setPath(location.hash.slice(1));
+      const next = location.hash.slice(1);
+      setPath(next);
       window.scrollTo(0, 0);
+      // Opening the dashboard always shows fresh data (e.g. a new suggestion from a manager).
+      if (next === "dashboard") refresh();
     };
     const query = matchMedia("(max-width: 760px)");
     const screen = () => {
@@ -338,11 +319,14 @@ export default function App() {
     };
     const interval = setInterval(focus, 60000);
     window.addEventListener("hashchange", sync);
+    // Also when the window gets focus again: two windows side by side never become "hidden".
+    window.addEventListener("focus", focus);
     query.addEventListener("change", screen);
     document.addEventListener("visibilitychange", focus);
     return () => {
       clearInterval(interval);
       window.removeEventListener("hashchange", sync);
+      window.removeEventListener("focus", focus);
       query.removeEventListener("change", screen);
       document.removeEventListener("visibilitychange", focus);
     };
@@ -354,19 +338,14 @@ export default function App() {
   }, [toast]);
   const [raw, keyId = ""] = path.split("/");
   const me = view.me;
-  const pending = me?.role === "manager" && me.status !== "approved";
-  let route = me
+  // Only approved accounts (and relatives) can sign in, so there is no "waiting" screen here.
+  const route = me
     ? Object.hasOwn(privatePages, raw)
       ? raw
       : "dashboard"
     : Object.hasOwn(publicPages, raw)
       ? raw
-      : "login";
-  if (
-    pending &&
-    !["account", "emergency", "privacy", "contact"].includes(route)
-  )
-    route = "dashboard";
+      : "welcome";
   useEffect(() => {
     document.title =
       (document.querySelector("main h1")?.textContent || "CareConnect") +
@@ -465,27 +444,7 @@ export default function App() {
           key={route + keyId + (me?.id || "")}
         >
           <div className="stack content">
-            {pending && route === "dashboard" ? (
-              <>
-                <h1>
-                  {me.status === "declined"
-                    ? "Application declined"
-                    : "Waiting for approval"}
-                </h1>
-                <Card>
-                  <p>
-                    {me.status === "declined"
-                      ? "Contact the managers about your application."
-                      : "Another manager needs to review your account."}
-                  </p>
-                  <Btn onClick={refresh} kind="secondary">
-                    Check status
-                  </Btn>
-                </Card>
-              </>
-            ) : (
-              <Page />
-            )}
+            <Page />
           </div>
         </main>
         {!me && <Footer />}

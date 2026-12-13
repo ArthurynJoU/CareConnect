@@ -1,6 +1,14 @@
 "use client";
 import { useState } from "react";
-import { addDays, addWeeks, format, isSameDay, startOfWeek } from "date-fns";
+import {
+  addDays,
+  addWeeks,
+  endOfMonth,
+  format,
+  isSameDay,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
 import {
   CalendarDays,
   ChevronLeft,
@@ -50,9 +58,12 @@ export const when = (v: Visit) =>
 export function Visits({
   items,
   empty = "No visits yet.",
+  badgeBelow = false,
 }: {
   items: Visit[];
   empty?: string;
+  /** My visits (Figma): the status badge under the title instead of on the right. */
+  badgeBelow?: boolean;
 }) {
   const { view } = useCare();
   if (!items.length) return <Empty>{empty}</Empty>;
@@ -72,8 +83,9 @@ export function Visits({
                 {format(v.start, "HH:mm")} · {duration(v.minutes)}
                 {p ? " · " + fullName(p) : ""}
               </span>
+              {badgeBelow && <Status v={v} />}
             </span>
-            <Status v={v} />
+            {!badgeBelow && <Status v={v} />}
             <ChevronRight />
           </Link>
         );
@@ -230,9 +242,22 @@ export function Feed() {
     </>
   );
 }
+const showOptions = {
+  week: "This week",
+  next: "Next week",
+  month: "This month",
+} as const;
+type Show = keyof typeof showOptions;
+
+/**
+ * My visits / Visit schedule (Figma "05 My Visits"): arrows on both sides of the week, a "Show"
+ * choice for the list, the 7 days (border and "1 visit", red "Cancelled"), "Needs a report"
+ * and the list with the status badge under each title.
+ */
 export function Schedule() {
   const { view, me } = useCare();
   const [offset, setOffset] = useState(0),
+    [show, setShow] = useState<Show>("week"),
     [day, setDay] = useState<number | null>(null);
   const from = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), offset),
     to = addDays(from, 7);
@@ -240,14 +265,29 @@ export function Schedule() {
     (v) =>
       me.role !== "volunteer" || !isOpen(v) || v.previous.includes(me.id),
   );
-  const week = own.filter(
-    (v) => v.start >= from.getTime() && v.start < to.getTime(),
+  // The list counts from the shown week: that week, the week after it, or its month.
+  const [listFrom, listTo] =
+    show === "next"
+      ? [addDays(from, 7), addDays(from, 14)]
+      : show === "month"
+        ? [startOfMonth(from), addDays(endOfMonth(from), 1)]
+        : [from, to];
+  const inList = own.filter(
+    (v) => v.start >= listFrom.getTime() && v.start < listTo.getTime(),
   );
-  const due = own.filter((v) => isDue(v) && v.start < from.getTime());
+  const due = own.filter((v) => isDue(v));
   function jump(n: number) {
     setOffset(n);
     setDay(null);
   }
+  const listTitle =
+    day !== null
+      ? format(addDays(from, day), "EEEE d MMMM")
+      : show === "month"
+        ? format(from, "MMMM yyyy")
+        : offset === 0
+          ? showOptions[show]
+          : format(listFrom, "d MMM") + " – " + format(addDays(listTo, -1), "d MMM");
   return (
     <>
       <Heading
@@ -262,10 +302,7 @@ export function Schedule() {
         {me.role === "volunteer" ? "My visits" : "Visit schedule"}
       </Heading>
       <Card>
-        <div className="spread">
-          <h2>
-            {format(from, "d MMM")} – {format(addDays(from, 6), "d MMM yyyy")}
-          </h2>
+        <div className="spread wrap">
           <div className="row">
             <button
               className="square"
@@ -274,9 +311,9 @@ export function Schedule() {
             >
               <ChevronLeft />
             </button>
-            <Btn kind="secondary slim" onClick={() => jump(0)}>
-              Today
-            </Btn>
+            <h2 aria-live="polite">
+              {format(from, "d MMM")} – {format(addDays(from, 6), "d MMM yyyy")}
+            </h2>
             <button
               className="square"
               onClick={() => jump(offset + 1)}
@@ -285,68 +322,77 @@ export function Schedule() {
               <ChevronRight />
             </button>
           </div>
+          <Select
+            label="Show"
+            value={show}
+            onChange={(e) => {
+              setShow(e.target.value as Show);
+              setDay(null);
+            }}
+          >
+            {Object.entries(showOptions).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="week">
           {Array.from({ length: 7 }, (_, i) => {
             const date = addDays(from, i),
-              count = week.filter((v) => isSameDay(v.start, date)).length;
+              that = own.filter((v) => isSameDay(v.start, date)),
+              active = that.filter((v) => v.status !== "cancelled").length;
+            const tone = active ? "hasVisit" : that.length ? "cancelledDay" : "";
             return (
               <button
                 key={i}
                 aria-pressed={i === day}
-                className={isSameDay(date, Date.now()) ? "today" : ""}
+                className={
+                  [isSameDay(date, Date.now()) ? "today" : "", tone].join(" ").trim()
+                }
                 onClick={() => setDay(day === i ? null : i)}
               >
                 <span>{format(date, "EEE")}</span>
                 <strong>{format(date, "d")}</strong>
                 <span className="fine">
-                  {count ? (
-                    <>
-                      {count}
-                      <span> {count === 1 ? "visit" : "visits"}</span>
-                    </>
-                  ) : null}
+                  {active
+                    ? active === 1
+                      ? "1 visit"
+                      : active + " visits"
+                    : that.length
+                      ? "Cancelled"
+                      : null}
                 </span>
               </button>
             );
           })}
         </div>
       </Card>
-      {me.role === "volunteer" && !!due.length && (
-        <Section title="Earlier reports due">
-          <Visits items={due} />
+      {me.role === "volunteer" && (
+        <Section title="Needs a report">
+          <Visits items={due} empty="All your reports are sent." badgeBelow />
         </Section>
       )}
       <Section
-        title={
-          day === null
-            ? offset === 0
-              ? "This week"
-              : "Visits"
-            : format(addDays(from, day), "EEEE d MMMM")
-        }
+        title={listTitle}
         action={
           day !== null && (
             <Btn kind="plain" onClick={() => setDay(null)}>
-              Show week
+              {"Show " + showOptions[show].toLowerCase()}
             </Btn>
           )
         }
       >
         <Visits
-          items={week.filter(
-            (v) => day === null || isSameDay(v.start, addDays(from, day)),
-          )}
-          empty={
-            day === null ? "No visits this week." : "No visits on this day."
+          items={
+            day === null
+              ? inList
+              : own.filter((v) => isSameDay(v.start, addDays(from, day)))
           }
+          empty={day === null ? "No visits in this time." : "No visits on this day."}
+          badgeBelow
         />
       </Section>
-      {!offset && day === null && own.some((v) => v.start >= to.getTime()) && (
-        <Section title="Later visits">
-          <Visits items={own.filter((v) => v.start >= to.getTime())} />
-        </Section>
-      )}
     </>
   );
 }
@@ -406,8 +452,28 @@ function ReportForm({ v }: { v: Visit }) {
     </div>
   );
 }
+/** After a family member cancelled a visit: where to go next. */
+function Cancelled({ v }: { v: Visit }) {
+  return (
+    <div className="stack narrow">
+      <h1>Visit cancelled</h1>
+      <Card>
+        <h2>{v.title}</h2>
+        <p>{when(v)}</p>
+        <div className="actions">
+          <Link kind="btn secondary" to="dashboard">
+            Go to dashboard
+          </Link>
+          <Link kind="btn" to="request">
+            New request
+          </Link>
+        </div>
+      </Card>
+    </div>
+  );
+}
 function Cancel({ v }: { v: Visit }) {
-  const { run, go, notify } = useCare();
+  const { run, go } = useCare();
   return (
     <div className="stack narrow">
       <h1>Cancel this visit?</h1>
@@ -416,10 +482,7 @@ function Cancel({ v }: { v: Visit }) {
         <p>{when(v)}</p>
         <Form
           submit={async (b) => {
-            if (await run("cancel", { ...b, id: v.id })) {
-              go("dashboard");
-              notify("Visit cancelled.");
-            }
+            if (await run("cancel", { ...b, id: v.id })) go("cancelled/" + v.id);
           }}
         >
           <div className="actions">
@@ -554,6 +617,8 @@ export function VisitDetails() {
   const canCancel =
     !manager && upcoming(v) && (family || v.volunteer === me.id);
   if (route === "report" && isDue(v) && volunteer) return <ReportForm v={v} />;
+  if (route === "cancelled" && family && v.status === "cancelled")
+    return <Cancelled v={v} />;
   if (route === "cancel" && canCancel)
     return volunteer ? <Decline v={v} /> : <Cancel v={v} />;
   if (route === "reject" && manager && v.status === "pending")

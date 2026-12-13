@@ -354,39 +354,37 @@ export function Register() {
   const [step, setStep] = useState(1),
     [role, setRole] = useState<Role | null>(null),
     [values, setValues] = useState<Values>({});
-  const total = role === "family" ? 3 : 2;
+  // Before a role is chosen the bar shows 3 steps (the family path is the longest).
+  const total = role === "volunteer" || role === "manager" ? 2 : 3;
   const move = (n: number) => {
     setStep(n);
     window.scrollTo(0, 0);
   };
   const finish = async (data: Values, person?: Values) => {
-    if (
-      await run("register", {
-        ...data,
-        skills: pickSkills(data),
-        role,
-        agree: data.agree === "on",
-        person,
-      })
-    )
-      go("dashboard");
+    const result = await run("register", {
+      ...data,
+      skills: pickSkills(data),
+      role,
+      agree: data.agree === "on",
+      person,
+    });
+    // Volunteers and managers wait for approval: the server answers with target "thanks".
+    if (result) go(result.target === "thanks" ? "thanks" : "dashboard");
   };
   return (
     <>
       <h1>Create an account</h1>
-      {step > 1 && (
-        <div className="stack tight">
-          <p className="muted">
-            Step {step} of {total} ·{" "}
-            {step === 2 ? "Your details" : "Person receiving visits"}
-          </p>
-          <div className="steps">
-            {Array.from({ length: total }, (_, i) => (
-              <span className={i < step ? "on" : ""} key={i} />
-            ))}
-          </div>
+      <div className="stack tight">
+        <p className="muted">
+          Step {step} of {total} ·{" "}
+          {["Choose your role", "Your details", "Person receiving visits"][step - 1]}
+        </p>
+        <div className="steps">
+          {Array.from({ length: total }, (_, i) => (
+            <span className={i < step ? "on" : ""} key={i} />
+          ))}
         </div>
-      )}
+      </div>
       {step === 1 ? (
         <>
           <fieldset className="stack small">
@@ -491,5 +489,28 @@ export function Register() {
         </Form>
       )}
     </>
+  );
+}
+
+/** After a volunteer or manager signs up: no session until a manager approves the account. */
+export function Thanks() {
+  return (
+    <div className="stack narrow">
+      <h1>Thank you, a manager will check your account</h1>
+      <Card>
+        <p>
+          We have saved your details. A manager checks every new volunteer and
+          manager account. You can sign in as soon as your account is approved.
+        </p>
+        <div className="actions">
+          <Link to="welcome" kind="btn secondary">
+            Back to the start page
+          </Link>
+          <Link to="login" kind="btn">
+            Log in
+          </Link>
+        </div>
+      </Card>
+    </div>
   );
 }

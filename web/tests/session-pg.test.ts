@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import postgres from "postgres";
-import { type Sql } from "../lib/pg/common";
+import { loginPostgres, type Sql } from "../lib/pg/common";
 import { digest } from "../lib/pg/password";
 import { endSession, sessionUser, startSession } from "../lib/pg/session";
 import { volunteerAction } from "../lib/pg/volunteer";
@@ -38,6 +38,31 @@ const userId = async (sql: Sql, email: string) =>
   (await sql<{ id: number }[]>`SELECT id::int AS id FROM users WHERE email = ${email}`)[0].id;
 
 describe("sessions in PostgreSQL", { skip: !db && "DATABASE_URL is not set" }, () => {
+  test("only approved volunteers and managers sign in; relatives always; old sessions stop working", async () => {
+    await inRollback(async (sql) => {
+      // Pending volunteer and pending manager: the right password, but no sign-in yet
+      await assert.rejects(loginPostgres(sql, "sarah.eder@example.com", "careconnect123"), /waiting for a manager’s approval/);
+      await assert.rejects(loginPostgres(sql, "julia.berger@example.com", "careconnect123"), /waiting for a manager’s approval/);
+      // A wrong password still gives the normal message, not the status
+      await assert.rejects(loginPostgres(sql, "sarah.eder@example.com", "wrong-password"), (e: Error) => !/approval/.test(e.message));
+      // Declined
+      const sarah = await userId(sql, "sarah.eder@example.com");
+      await sql`UPDATE users SET account_status = 'declined' WHERE id = ${sarah}`;
+      await assert.rejects(loginPostgres(sql, "sarah.eder@example.com", "careconnect123"), /was not approved/);
+      // Relatives are approved at sign-up and sign in as before
+      assert.equal((await loginPostgres(sql, "peter.weber@example.com", "careconnect123"))?.role, "relative");
+
+      // A session from before stops working when the account is no longer approved
+      const jonas = await userId(sql, "jonas.bauer@example.com");
+      const token = await startSession(sql, jonas);
+      assert.equal(await sessionUser(sql, token), jonas);
+      await sql`UPDATE users SET account_status = 'pending' WHERE id = ${jonas}`;
+      assert.equal(await sessionUser(sql, token), undefined);
+      await sql`UPDATE users SET account_status = 'approved' WHERE id = ${jonas}`;
+      assert.equal(await sessionUser(sql, token), jonas);
+    });
+  });
+
   test("login saves only the hash; the session finds the user; logout deletes it", async () => {
     await inRollback(async (sql) => {
       const jonas = await userId(sql, "jonas.bauer@example.com");

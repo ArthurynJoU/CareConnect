@@ -24,6 +24,8 @@ export type Member = Person & {
   skillList?: string[];
   interests?: string;
   motivation?: string;
+  /** Completed visits (volunteer_stats.completed_visits), for the manager's volunteer profile */
+  completedVisits?: number;
   /** Hours counted (volunteer_stats.hours_counted) */
   hours?: number;
   // Managers stored in PostgreSQL (managers, manager_cities) also have these:

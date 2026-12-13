@@ -125,6 +125,7 @@ type VolunteerRow = {
   interests: string | null;
   motivation: string | null;
   skills: string[];
+  completed: number;
 };
 
 export async function managerView(
@@ -221,8 +222,10 @@ export async function managerView(
            c.name AS city, v.gender, v.birth_year, v.interests, v.motivation,
            COALESCE((SELECT array_agg(s.name ORDER BY s.name)
                      FROM volunteer_skills vs JOIN skills s ON s.id = vs.skill_id
-                     WHERE vs.volunteer_id = u.id), '{}') AS skills
+                     WHERE vs.volunteer_id = u.id), '{}') AS skills,
+           COALESCE(st.completed_visits, 0)::int AS completed
     FROM users u JOIN volunteers v ON v.user_id = u.id JOIN cities c ON c.id = v.city_id
+    LEFT JOIN volunteer_stats st ON st.volunteer_id = u.id
     WHERE v.city_id IN ${sql(cityIds)} OR u.id IN ${sql(visitVolunteers.length ? visitVolunteers : [0])}
     ORDER BY u.full_name`;
   const members: Member[] = volunteers.map((v) => {
@@ -244,6 +247,7 @@ export async function managerView(
       skillList: v.skills,
       interests: v.interests ?? "",
       motivation: v.motivation ?? "",
+      completedVisits: v.completed, // volunteer_stats.completed_visits
     };
   });
 

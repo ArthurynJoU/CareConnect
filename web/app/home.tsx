@@ -21,7 +21,6 @@ import {
   profileFields,
   activities,
   ageFrom,
-  duration,
   preferredAges,
   preferredGenders,
   relationships,
@@ -131,14 +130,6 @@ export function Dashboard() {
       </Heading>
       {me.role === "volunteer" ? (
         <>
-          {me.status !== "approved" && (
-            <div className="notice">
-              {me.status === "declined"
-                ? "Your application was declined."
-                : "Your account is awaiting approval. You can browse tasks in the meantime."}{" "}
-              <Link to="contact">Contact</Link>
-            </div>
-          )}
           <Metrics
             items={[
               ["Upcoming visits", next.length],
@@ -496,18 +487,14 @@ export function Request() {
   const title = data.title;
   const city = p.city || p.area; // from the person's profile, not typed again
   const skills = pickSkills(data);
-  const start = new Date(data.date + "T" + data.time).getTime();
-  // Activities in two groups (activities.for_whom); without PostgreSQL his old list.
-  const groups: [string, string[]][] = options.activities.length
-    ? [
-        ["Help for you", options.activities.filter((a) => a.forWhom === "relative")],
-        ["Time with the person", options.activities.filter((a) => a.forWhom === "person")],
-        ["Other", options.activities.filter((a) => a.forWhom === null)],
-      ].map(([label, list]) => [
-        label as string,
-        (list as typeof options.activities).map((a) => a.name),
-      ])
-    : [["Activity", activities]];
+  // One list, one choice: help for the family first, then time with the person, then
+  // "Something else" (activities.for_whom). Without PostgreSQL his old list.
+  const list = options.activities.length
+    ? (["relative", "person", null] as const).flatMap((group) =>
+        options.activities.filter((a) => a.forWhom === group).map((a) => a.name),
+      )
+    : activities;
+  /** Step 3: checks the date and the one-visit-per-day rule, then publishes. */
   function details(b: Fields) {
     if (!(new Date(b.date + "T" + b.time).getTime() > Date.now()))
       return notify("Choose a date and time in the future.", true);
@@ -523,24 +510,21 @@ export function Request() {
         `${fullName(p)} already has a visit on this day (“${same.title}”). Only one visit per day is possible, please choose another date.`,
         true,
       );
-    setData({ ...data, ...b });
-    move(3);
+    const all = { ...data, ...b };
+    setData(all);
+    publish(all);
   }
-  async function publish() {
-    if (start <= Date.now()) {
-      move(2);
-      notify("Choose a date and time in the future.", true);
-      return;
-    }
+  async function publish(all: Fields) {
+    const start = new Date(all.date + "T" + all.time).getTime();
     const result = await run("publish", {
       recipient: p!.id,
       title,
-      description: data.description,
+      description: all.description,
       start,
-      minutes: Number(data.minutes),
-      activity: data.activity,
+      minutes: Number(all.minutes),
+      activity: all.activity,
       area: city,
-      address: data.address,
+      address: all.address,
       // PostgreSQL: a list of names for visit_request_skills
       skills: isPostgresMember(me) ? skills : skills.join(", "),
     });
@@ -555,7 +539,7 @@ export function Request() {
       <div className="stack tight">
         <p className="muted">
           Step {step} of 3 ·{" "}
-          {["Activity", "Time and place", "Review"][step - 1]}
+          {["Activity", "Skills", "Time and place"][step - 1]}
         </p>
         <div className="steps">
           {[1, 2, 3].map((n) => (
@@ -589,27 +573,25 @@ export function Request() {
               </option>
             ))}
           </Select>
-          {groups.map(([label, list]) => (
-            <fieldset className="stack tight" key={label}>
-              <legend>{label}</legend>
-              {list.map((a) => (
-                <label
-                  key={a}
-                  className={"option" + (data.activity === a ? " chosen" : "")}
-                >
-                  <strong className="grow">{a}</strong>
-                  <input
-                    type="radio"
-                    name="activity"
-                    required
-                    checked={data.activity === a}
-                    value={a}
-                    onChange={() => setData({ ...data, activity: a })}
-                  />
-                </label>
-              ))}
-            </fieldset>
-          ))}
+          <fieldset className="stack tight">
+            <legend>Activity</legend>
+            {list.map((a) => (
+              <label
+                key={a}
+                className={"option" + (data.activity === a ? " chosen" : "")}
+              >
+                <strong className="grow">{a}</strong>
+                <input
+                  type="radio"
+                  name="activity"
+                  required
+                  checked={data.activity === a}
+                  value={a}
+                  onChange={() => setData({ ...data, activity: a })}
+                />
+              </label>
+            ))}
+          </fieldset>
           <Field
             name="title"
             label="Title"
@@ -620,10 +602,6 @@ export function Request() {
             name="description"
             label="Description (optional)"
             defaultValue={data.description}
-          />
-          <SkillChecks
-            legend="Skills that would help (optional)"
-            checked={(s) => data["skill:" + s] === "on"}
           />
           <p className="muted fine">
             Volunteers can see these details. Leave out names and addresses.
@@ -636,7 +614,46 @@ export function Request() {
           </div>
         </Form>
       ) : step === 2 ? (
+        <Form
+          key={step}
+          submit={(b) => {
+            setData({ ...withoutSkills(data), ...b });
+            move(3);
+          }}
+        >
+          <SkillChecks
+            legend="Which skills would help? (optional)"
+            checked={(s) => data["skill:" + s] === "on"}
+          />
+          <div className="actions">
+            <Btn
+              kind="secondary"
+              onClick={(e) => {
+                setData({
+                  ...withoutSkills(data),
+                  ...(Object.fromEntries(
+                    new FormData(e.currentTarget.form!),
+                  ) as Fields),
+                });
+                move(1);
+              }}
+            >
+              Back
+            </Btn>
+            <Btn type="submit">Continue</Btn>
+          </div>
+        </Form>
+      ) : (
         <Form key={step} submit={details}>
+          <Card>
+            <h2>{title}</h2>
+            <div className="details">
+              <Detail title="Name">{fullName(p)}</Detail>
+              <Detail title="Activity">{data.activity}</Detail>
+              <Detail title="Description">{data.description}</Detail>
+              <Detail title="Skills">{skills.join(", ")}</Detail>
+            </div>
+          </Card>
           <Card>
             <div className="pair">
               <Field
@@ -680,38 +697,14 @@ export function Request() {
                     new FormData(e.currentTarget.form!),
                   ) as Fields),
                 });
-                move(1);
+                move(2);
               }}
             >
               Back
             </Btn>
-            <Btn type="submit">Review request</Btn>
+            <Btn type="submit">Submit request</Btn>
           </div>
         </Form>
-      ) : (
-        <>
-          <Card>
-            <h2>{title}</h2>
-            <div className="details">
-              <Detail title="Name">{fullName(p)}</Detail>
-              <Detail title="When">
-                {format(start, "EEE d MMM yyyy, HH:mm")} ·{" "}
-                {duration(Number(data.minutes))}
-              </Detail>
-              <Detail title="Activity">{data.activity}</Detail>
-              <Detail title="City">{city}</Detail>
-              <Detail title="Meeting point">{data.address}</Detail>
-              <Detail title="Description">{data.description}</Detail>
-              <Detail title="Skills">{skills.join(", ")}</Detail>
-            </div>
-          </Card>
-          <div className="actions">
-            <Btn kind="secondary" onClick={() => move(2)}>
-              Back
-            </Btn>
-            <Btn onClick={publish}>Submit request</Btn>
-          </div>
-        </>
       )}
     </div>
   );

@@ -9,6 +9,11 @@ import {
   Sun,
   KeyRound,
   Trash2,
+  LogOut,
+  ChevronRight,
+  HandHelping,
+  Heart,
+  House,
 } from "lucide-react";
 import { roles, fullName, upcoming } from "@/lib/model";
 import {
@@ -75,29 +80,94 @@ export function Privacy() {
     </>
   );
 }
+/** Start page when signed out. */
+export function Welcome() {
+  return (
+    <div className="welcome stack">
+      <h1>Company for people with dementia, close to home</h1>
+      <p className="lead">
+        Volunteers visit people with dementia. Families plan the visits and
+        read short reports.
+      </p>
+      <div className="actions">
+        <Link to="register" kind="btn">
+          Create an account
+        </Link>
+        <Link to="login" kind="btn secondary">
+          Log in
+        </Link>
+      </div>
+      <Link to="about">
+        How CareConnect works
+        <ChevronRight size={18} />
+      </Link>
+    </div>
+  );
+}
+const audiences = [
+  {
+    icon: Heart,
+    title: "For families",
+    text: "Publish a visit request, see who comes and when, and read what happened.",
+  },
+  {
+    icon: HandHelping,
+    title: "For volunteers",
+    text: "Find visits near you that fit your time and skills.",
+  },
+  {
+    icon: House,
+    title: "For managers",
+    text: "Suggest visits to volunteers, handle cancellations and approve new accounts.",
+  },
+];
+const howItWorks = [
+  "A family publishes a visit request.",
+  "A volunteer nearby accepts it.",
+  "After the visit, the family reads a short report.",
+];
 export function About() {
   return (
-    <>
-      <h1>About CareConnect</h1>
+    <div className="about stack">
+      <div className="stack tight">
+        <h1>About CareConnect</h1>
+        <p className="muted">Why CareConnect exists and how it works.</p>
+      </div>
       <Card>
+        <h2>Our mission</h2>
         <p>
-          CareConnect helps families arrange volunteer visits for people with
-          dementia.
+          Many people with dementia live alone and their families live far
+          away. CareConnect helps volunteers visit them regularly, so that
+          nobody is left alone.
         </p>
-        <Detail title="Families">
-          Request a visit, check the schedule and read reports.
-        </Detail>
-        <Detail title="Volunteers">
-          Choose a visit nearby and share a short report afterwards.
-        </Detail>
-        <Detail title="Managers">
-          Review accounts and requests in your cities and suggest volunteers for visits.
-        </Detail>
       </Card>
-      <Link to="register" kind="btn">
-        Create an account
-      </Link>
-    </>
+      <Section title="Who is CareConnect for?">
+        <div className="cards3">
+          {audiences.map(({ icon: Icon, title, text }) => (
+            <Card key={title}>
+              <Icon className="cardIcon" />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </Card>
+          ))}
+        </div>
+      </Section>
+      <Section title="How it works">
+        <ol className="numbered">
+          {howItWorks.map((step, i) => (
+            <li key={step}>
+              <span className="number">{i + 1}</span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+      </Section>
+      <div>
+        <Link to="contact" kind="btn">
+          Contact us
+        </Link>
+      </div>
+    </div>
   );
 }
 function Numbers({ items }: { items: string[][] }) {
@@ -229,10 +299,21 @@ export function Account() {
     <div className="stack narrow">
       <Heading
         action={
-          <Btn kind="secondary" onClick={toggleTheme}>
-            {dark ? <Sun /> : <Moon />}
-            {dark ? "Light mode" : "Dark mode"}
-          </Btn>
+          <div className="row">
+            <Btn kind="secondary" onClick={toggleTheme}>
+              {dark ? <Sun /> : <Moon />}
+              {dark ? "Light mode" : "Dark mode"}
+            </Btn>
+            <Btn
+              kind="secondary"
+              onClick={async () => {
+                if (await run("logout")) go("welcome");
+              }}
+            >
+              <LogOut />
+              Log out
+            </Btn>
+          </div>
         }
       >
         Account
@@ -310,7 +391,7 @@ export function Account() {
             <Form
               submit={async (b) => {
                 if (await run("delete", b)) {
-                  go("login");
+                  go("welcome");
                   notify("Account deleted.");
                 }
               }}

@@ -987,6 +987,93 @@ details .link {
   background: var(--brand);
   color: var(--onbrand);
 }
+/* My visits (Figma 05): a day with visits gets a border, a day with only cancelled visits is red */
+.week button.hasVisit {
+  border: 2px solid var(--brand);
+  color: var(--text);
+}
+.week button.hasVisit .fine {
+  color: var(--brand);
+}
+.week button.cancelledDay {
+  border: 2px solid var(--red);
+}
+.week button.cancelledDay .fine {
+  color: var(--red);
+}
+.week button[aria-pressed="true"] .fine {
+  color: inherit;
+}
+.spread.wrap {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.visitRow .grow .status {
+  display: flex; /* .grow > span would make it a block */
+  margin-top: 8px;
+}
+/* Welcome and About */
+/* <main> also gets the route as class, so the rules go on the inner .content */
+main.welcome .content {
+  max-width: 720px;
+}
+main.about .content {
+  max-width: 980px;
+}
+div.welcome {
+  gap: 24px;
+  padding: 32px 0;
+}
+div.welcome h1 {
+  font-size: 2.5rem;
+  line-height: 1.15;
+}
+.lead {
+  font-size: 1.25rem;
+  color: var(--muted);
+}
+.cards3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.cardIcon {
+  color: var(--brand);
+  width: 32px;
+  height: 32px;
+}
+.numbered {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.numbered li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.numbered .number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--onbrand);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .cards3 {
+    grid-template-columns: 1fr;
+  }
+  div.welcome h1 {
+    font-size: 2rem;
+  }
+}
 @media (max-width: 1050px) {
   .app {
     --gutter: 28px;

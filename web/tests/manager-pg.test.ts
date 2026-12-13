@@ -213,6 +213,35 @@ describe("managers in PostgreSQL", { skip: !db && "DATABASE_URL is not set" }, (
     });
   });
 
+  test("a suggestion to two volunteers: each sees it with the note; the profile shows completed visits", async () => {
+    await inRollback(async (sql) => {
+      const f = await fixture(sql);
+      const r = await f.request("Linz", 11, "open");
+      const ella = await userId(sql, "ella.schmid@example.com").catch(() => undefined);
+      const others = (await sql<{ id: number }[]>`
+        SELECT u.id::int AS id FROM users u JOIN volunteers v ON v.user_id = u.id JOIN cities c ON c.id = v.city_id
+        WHERE c.name = 'Linz' AND u.account_status = 'approved' AND u.id <> ${f.jonas} ORDER BY u.id LIMIT 1`).map((x) => x.id);
+      const second = ella ?? others[0];
+      await managerAction(sql, f.katrin, "suggest", {
+        id: r.id,
+        offers: [memberId(f.jonas), memberId(second)],
+        note: "Maria likes music.",
+      });
+      for (const id of [f.jonas, second]) {
+        const v = (await volunteerView(sql, id, office))!.visits.find((v) => v.id === String(r.id))!;
+        assert.deepEqual(v.offers, [memberId(id)], "each volunteer sees only their own suggestion");
+        assert.equal(v.note, "Maria likes music.");
+      }
+
+      // Volunteer profile for the manager: completed visits come from volunteer_stats
+      const k = (await managerView(sql, f.katrin, office))!;
+      const jonas = k.members.find((m) => m.id === memberId(f.jonas))!;
+      const [stats] = await sql`SELECT completed_visits::int AS n FROM volunteer_stats WHERE volunteer_id = ${f.jonas}`;
+      assert.equal(jonas.completedVisits, stats?.n ?? 0);
+      assert.equal(jonas.city, "Linz");
+    });
+  });
+
   test("guidelines: add, edit and delete write to the guidelines table", async () => {
     await inRollback(async (sql) => {
       const f = await fixture(sql);
