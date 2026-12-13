@@ -420,6 +420,16 @@ footer .link {
 .scrim {
   display: none;
 }
+/* Phone-only elements (shown in the 760 px block at the end) */
+.tabbar,
+.toplinks .emergency .short,
+.week .dayShort,
+.weekLegend {
+  display: none;
+}
+.noteText {
+  font-style: normal;
+}
 main {
   width: 100%;
   padding: clamp(36px, 6.1vh, 64px) var(--gutter) 64px;
@@ -1210,243 +1220,242 @@ div.welcome h1 {
     grid-template-columns: 1fr;
   }
 }
+/* ---------- Phone, up to 760 px (desktop above stays as it is) ----------
+   Header: logo, "Emergency", initials. No sidebar: a bottom tab bar (max. 4 tabs, "More").
+   One column, 20 px side padding, full-width buttons, nothing behind the tab bar. */
 @media (max-width: 760px) {
   .app {
     --gutter: 20px;
-    --head: 70px;
+    --head: 68px;
+    --tabbar: 86px; /* height of the tab bar without the iPhone safe area */
   }
-  .signed,
-  .signed.collapsed {
-    --side: 64px;
-  }
+  /* Header */
+  .top,
   .signed .top {
-    padding-left: 10px;
-    gap: 5px;
+    padding: 0 var(--gutter);
+    gap: 10px;
   }
-  .signed .toplinks,
-  .toplinks {
-    gap: 12px;
+  .top > .square, /* sidebar toggle */
+  .publicAction,
+  .navlink,
+  .mobile,
+  .mobileMenu,
+  .toplinks .emergency .long,
+  .toplinks .emergency svg,
+  .accountLink span:last-child {
+    display: none;
   }
   .logo {
+    font-size: var(--fs-small);
     gap: 6px;
+    white-space: nowrap;
+  }
+  .signed .logo svg {
+    display: none; /* signed in, the header needs the room for "Emergency" and the initials */
   }
   .logo svg {
-    height: 30px;
-    width: 30px;
+    width: 24px;
+    height: 24px;
   }
-  .accountLink .avatar {
-    width: 39px;
-    height: 39px;
+  .toplinks,
+  .signed .toplinks {
+    gap: 10px;
   }
-  aside {
-    padding: 16px 8px;
-  }
-  aside:not(.compact) {
-    width: min(290px, 84vw);
-    padding-inline: 16px;
-  }
-  .scrim {
-    position: fixed;
-    inset: var(--head) 0 0;
-    background: #14252255;
-    display: block;
-    z-index: 7;
-  }
-  .navitem {
+  .toplinks .emergency {
+    padding-inline: 10px;
     min-height: var(--target-min);
   }
-  main,
-  .signed main {
-    padding-block: 30px 42px;
+  .toplinks .emergency .short {
+    display: inline;
   }
+  .accountLink .avatar {
+    width: var(--target-min);
+    height: var(--target-min);
+  }
+  /* No sidebar: the tab bar replaces it (hidden, so the keyboard cannot reach it either) */
+  aside,
+  .scrim {
+    display: none;
+  }
+  main,
+  .signed main,
+  main.login {
+    width: 100%;
+    margin-left: 0;
+    padding: 28px var(--gutter) 48px;
+  }
+  .signed main {
+    padding-bottom: calc(var(--tabbar) + 32px + env(safe-area-inset-bottom));
+  }
+  .content,
   .signed .content,
-  .stack,
-  .content {
+  .stack {
     gap: 22px;
   }
-  .signed main {
-    padding-inline: 18px;
+  .tabbar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: calc(var(--tabbar) - 12px);
+    border-radius: 10px;
+    font-size: var(--fs-text);
+    font-weight: 500;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .tab svg {
+    width: 24px;
+    height: 24px;
+  }
+  .tab:hover {
+    background: var(--soft);
+  }
+  .tab[aria-current] {
+    /* like the active sidebar item */
+    background: var(--soft);
+    font-weight: 650;
+    color: var(--brand);
+  }
+  .toast {
+    bottom: calc(var(--tabbar) + 12px + env(safe-area-inset-bottom));
+  }
+  .public .toast {
+    bottom: 20px;
+  }
+  /* One column */
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .actions .btn,
+  .welcome .actions .btn {
+    width: 100%;
+  }
+  .filters,
+  .filters.wide,
+  .pair,
+  .signed.expanded .pair,
   .metrics,
   .badges {
     grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .metrics [data-slot="card"] {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .badges [data-slot="card"] {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 5px 13px;
-  }
-  .badges svg {
-    grid-row: 1/3;
   }
   .details .detail {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 4px;
   }
-  .line {
-    padding: 16px;
-    gap: 12px;
-  }
-  footer {
-    flex-direction: column-reverse;
-    padding: 22px;
-    gap: 16px;
-  }
-  footer nav {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px 18px;
-  }
-  .notice .btn {
-    margin-left: 0;
-  }
-  .actions .btn {
-    padding-inline: 14px;
-  }
-  .week button {
-    padding: 8px 0;
-    border-radius: 6px;
-  }
-}
-@media (max-width: 580px) {
-  .app {
-    --head: 66px;
-  }
-  .toplinks .emergency span {
-    display: none;
-  }
-  .toplinks .emergency {
-    min-height: var(--target-min);
-    width: var(--target-min);
-    padding: 0;
-  }
-  .signed .toplinks,
-  .toplinks {
-    gap: 8px;
-  }
-  .toplinks .emergency svg {
-    height: 19px;
-    width: 19px;
-  }
-  .login .login {
-    gap: 20px;
-  }
-  .login .stack {
-    gap: 20px;
-  }
-  main.login {
-    padding-block: 36px 60px;
-  }
-  .login [data-slot="card"],
   [data-slot="card"] {
     padding: 20px;
-    gap: 18px;
-    border-radius: 14px;
   }
   [data-slot="card"].lines {
     padding: 0;
-    gap: 0;
-  }
-  .login input {
-    min-height: 52px;
-  }
-  .login .btn {
-    min-height: 50px;
-  }
-  .signupLine .link svg {
-    display: none;
   }
   .option {
     padding: 16px;
     gap: 12px;
   }
-  .filters,
-  .filters.wide,
-  .pair {
-    grid-template-columns: 1fr;
-  }
-  .spread {
-    gap: 10px;
-  }
-  .signed main {
-    padding-inline: 12px;
-  }
-  .signed [data-slot="card"]:not(.lines) {
-    padding: 15px;
-  }
-  .signed .btn {
-    padding: 10px 13px;
-    min-height: 44px;
-  }
-  .week {
-    gap: 2px;
-    margin: 0 -6px;
-  }
-  .visitRow {
-    padding: 13px 10px;
-    gap: 8px 12px;
-  }
-  .stamp {
-    width: 48px;
-    height: 57px;
-  }
   .line {
-    gap: 8px;
-    flex-wrap: wrap;
+    padding: 16px;
+    gap: 12px;
   }
-  .line .avatar {
-    width: 36px;
-    height: 36px;
+  /* Buttons next to a page title, "Show" and the arrows: full width */
+  .spread:has(> h1) > .btn,
+  .spread:has(> h1) > .row,
+  .spread.wrap > .field,
+  .spread.wrap > .row {
+    width: 100%;
   }
-  .line .grow {
-    min-width: 100px;
+  .spread:has(> h1) > .row {
+    flex-direction: column;
+    align-items: stretch;
   }
-  .line > svg,
-  .visitRow > svg {
-    width: 18px;
+  /* A form's own submit button (alone in its row) */
+  form > div > .btn:only-child {
+    width: 100%;
+  }
+  .spread.wrap > .row {
+    justify-content: space-between;
+  }
+  /* Task cards: "View task" above full-width buttons */
+  .task .spread {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  /* Visit rows: room for the title and an unbroken status badge */
+  .visitRow {
+    padding: 14px;
+    gap: 6px 10px;
   }
   .status {
-    padding: 5px 7px;
+    /* wrap only between words ("Pending / approval"), never inside one */
+    overflow-wrap: normal;
+    max-width: 100%;
   }
-  .signed .field .spread {
-    gap: 6px;
+  /* Public footer: links under each other, then the copyright */
+  footer {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    padding: 24px var(--gutter);
+    gap: 16px;
   }
-  summary {
-    padding: 16px;
+  footer nav {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
-  details p,
-  details .link {
-    margin: 0 16px 16px;
+  /* My visits: compact day cells (first letter, number, marker) and a legend */
+  .week {
+    gap: 4px;
   }
-  .signed .logo svg {
-    height: 25px;
-    width: 25px;
+  .week button {
+    padding: 8px 0;
+    min-width: 0;
+    border-radius: 8px;
   }
-}
-@media (max-width: 380px) {
-  .signed .logo svg {
-    display: none;
+  .week button > span:first-child {
+    display: none; /* "Mon" -> "M" */
   }
-  .signed .top {
-    padding-right: 10px;
+  .week .dayShort {
+    display: block;
   }
-  .login .field .spread {
+  .week .dayNote {
+    justify-content: center;
+    min-height: 20px;
+  }
+  .noteText {
+    /* the legend explains the marker; screen readers still read the text */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .weekLegend {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
+    gap: 6px;
+    font-size: var(--fs-small);
   }
-  .login [data-slot="card"] {
-    padding: 18px 15px;
-  }
-  .option > svg {
-    display: none;
-  }
-  .signed .week {
-    gap: 0;
+  .weekLegend svg + svg,
+  .weekLegend svg:nth-of-type(2) {
+    margin-left: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
