@@ -290,7 +290,47 @@ export async function managerRecommendations(
   const me = await approvedMe(sql, userId);
   const requestId = visitId.parse(id);
   await ownRequest(sql, me, requestId);
-  return fetchRecommendations(requestId, baseUrl);
+  const result = await fetchRecommendations(requestId, baseUrl);
+  if (result.status !== "unavailable") return result;
+  // Not running, 503 or another error (409 and 404 come back as "message"): the same filters
+  // as backend/recommender/recommend.py, without the ranking.
+  return { status: "fallback", items: await availableVolunteers(sql, requestId) };
+}
+
+/**
+ * Volunteers who could take this request, sorted by name. The filters of recommend.py:
+ * approved, in the person's city, the person's gender and age preference (age in the visit's
+ * year: under 30 / 30 to 60 / over 60), no other confirmed visit that day (Vienna time),
+ * and did not decline this request.
+ */
+export async function availableVolunteers(sql: Sql, requestId: number) {
+  const rows = await sql<{ id: number; full_name: string }[]>`
+    WITH r AS (
+      SELECT vr.id, cr.city_id, cr.preferred_volunteer_gender AS gender,
+             cr.preferred_volunteer_age AS age,
+             extract(year FROM vr.starts_at AT TIME ZONE 'Europe/Vienna')::int AS visit_year,
+             (vr.starts_at AT TIME ZONE 'Europe/Vienna')::date AS visit_date
+      FROM visit_requests vr JOIN care_recipients cr ON cr.id = vr.care_recipient_id
+      WHERE vr.id = ${requestId})
+    SELECT u.id::int AS id, u.full_name
+    FROM r
+    JOIN volunteers v ON v.city_id = r.city_id
+    JOIN users u ON u.id = v.user_id
+    WHERE u.role = 'volunteer'
+      AND u.account_status = 'approved'
+      AND (r.gender = 'any' OR r.gender = v.gender)
+      AND (r.age = 'any' OR r.age =
+             CASE WHEN r.visit_year - v.birth_year < 30 THEN 'under_30'
+                  WHEN r.visit_year - v.birth_year <= 60 THEN '30_to_60'
+                  ELSE 'over_60' END)
+      AND NOT EXISTS (SELECT 1 FROM visit_requests other
+                      WHERE other.volunteer_id = v.user_id AND other.id <> r.id
+                        AND other.status = 'confirmed'
+                        AND (other.starts_at AT TIME ZONE 'Europe/Vienna')::date = r.visit_date)
+      AND NOT EXISTS (SELECT 1 FROM visit_declines d
+                      WHERE d.visit_request_id = r.id AND d.volunteer_id = v.user_id)
+    ORDER BY u.full_name`;
+  return rows.map((v) => ({ volunteer: memberId(v.id), name: v.full_name }));
 }
 
 // ---------- writing: the manager's actions ----------

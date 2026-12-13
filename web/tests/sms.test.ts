@@ -59,11 +59,11 @@ describe("sendSms", () => {
     });
   });
 
-  test("text: volunteer, title and Vienna date and time", () => {
+  test("text: for whom, volunteer, title and Vienna date and time", () => {
     // 09:00 UTC in December = 10:00 in Vienna
     assert.equal(
-      acceptedText("Jonas Bauer", "Read the paper", new Date("2026-12-19T09:00:00Z")),
-      "CareConnect: Jonas Bauer accepted 'Read the paper' on Sat 19 Dec, 10:00.",
+      acceptedText("Claudia Schwarz", "Jonas Bauer", "Read the paper", new Date("2026-12-19T09:00:00Z")),
+      "For Claudia Schwarz: Jonas Bauer accepted 'Read the paper' on Sat 19 Dec, 10:00.",
     );
   });
 });
@@ -95,7 +95,14 @@ describe("accept in PostgreSQL", { skip: !db && "DATABASE_URL is not set" }, () 
           LIMIT 1
           RETURNING id::int AS id, title, starts_at`;
         const result = await volunteerAction(sql, petra, "accept", { id: r.id });
-        assert.equal(result?.sms, acceptedText("Petra Lang", "SMS test visit", r.starts_at));
+        // For the relative who created the request, else the first linked relative by name
+        const [{ relative }] = await sql<{ relative: string }[]>`
+          SELECT u.full_name AS relative FROM visit_requests r
+          JOIN care_recipient_relatives crr ON crr.care_recipient_id = r.care_recipient_id
+          JOIN users u ON u.id = crr.relative_id
+          WHERE r.id = ${r.id} ORDER BY u.full_name LIMIT 1`;
+        assert.equal(result?.sms, acceptedText(relative, "Petra Lang", "SMS test visit", r.starts_at));
+        assert.match(result!.sms!, new RegExp(`^For ${relative}: Petra Lang accepted`));
         const [saved] = await sql`SELECT status, volunteer_id::int AS v FROM visit_requests WHERE id = ${r.id}`;
         assert.deepEqual({ ...saved }, { status: "confirmed", v: petra });
         // Taken already: an error, so the route never sends an SMS

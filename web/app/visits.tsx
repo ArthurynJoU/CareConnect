@@ -272,10 +272,14 @@ export function Schedule() {
       : show === "month"
         ? [startOfMonth(from), addDays(endOfMonth(from), 1)]
         : [from, to];
-  const inList = own.filter(
-    (v) => v.start >= listFrom.getTime() && v.start < listTo.getTime(),
-  );
   const due = own.filter((v) => isDue(v));
+  // A visit under "Needs a report" (volunteers) is not listed again below.
+  const inList = own.filter(
+    (v) =>
+      v.start >= listFrom.getTime() &&
+      v.start < listTo.getTime() &&
+      !(me.role === "volunteer" && isDue(v)),
+  );
   function jump(n: number) {
     setOffset(n);
     setDay(null);
@@ -452,6 +456,74 @@ function ReportForm({ v }: { v: Visit }) {
     </div>
   );
 }
+/**
+ * A family member changes the time of a visit (step 2 of 3: visit -> new time -> saved).
+ * If a volunteer had accepted, they lose the visit and can accept it again.
+ */
+function Reschedule({ v }: { v: Visit }) {
+  const { run, go, notify } = useCare();
+  return (
+    <div className="stack narrow">
+      <h1>Change the time</h1>
+      <Card>
+        <h2>{v.title}</h2>
+        <Detail title="Current time">{when(v)}</Detail>
+        <Form
+          submit={async (b) => {
+            const start = new Date(b.date + "T" + b.time).getTime();
+            if (!(start > Date.now()))
+              return notify("Choose a date and time in the future.", true);
+            if (
+              await run("reschedule", {
+                id: v.id,
+                start,
+                minutes: Number(b.minutes),
+              })
+            ) {
+              go("visit/" + v.id);
+              notify("Visit changed.");
+            }
+          }}
+        >
+          <div className="pair">
+            <Field
+              type="date"
+              name="date"
+              label="Date"
+              min={format(Date.now(), "yyyy-MM-dd")}
+              defaultValue={format(v.start, "yyyy-MM-dd")}
+            />
+            <Field
+              type="time"
+              name="time"
+              label="Start time"
+              defaultValue={format(v.start, "HH:mm")}
+            />
+          </div>
+          <Field
+            label="Duration in minutes"
+            type="number"
+            name="minutes"
+            min={1}
+            max={1440}
+            defaultValue={v.minutes}
+          />
+          {v.status === "confirmed" && (
+            <p className="muted">
+              The volunteer will lose this visit and can accept it again.
+            </p>
+          )}
+          <div className="actions">
+            <Link kind="btn secondary" to={"visit/" + v.id}>
+              Keep current time
+            </Link>
+            <Btn type="submit">Save new time</Btn>
+          </div>
+        </Form>
+      </Card>
+    </div>
+  );
+}
 /** After a family member cancelled a visit: where to go next. */
 function Cancelled({ v }: { v: Visit }) {
   return (
@@ -621,6 +693,7 @@ export function VisitDetails() {
     return <Cancelled v={v} />;
   if (route === "cancel" && canCancel)
     return volunteer ? <Decline v={v} /> : <Cancel v={v} />;
+  if (route === "reschedule" && canCancel && family) return <Reschedule v={v} />;
   if (route === "reject" && manager && v.status === "pending")
     return <DeclineRequest v={v} />;
   if (route === "decline" && volunteer && v.offers.includes(me.id))
@@ -758,7 +831,12 @@ export function VisitDetails() {
         </Card>
       )}
       {canCancel && (
-        <div>
+        <div className="actions">
+          {family && (
+            <Link to={"reschedule/" + v.id} kind="btn secondary">
+              Change time
+            </Link>
+          )}
           <Link to={"cancel/" + v.id} kind="btn dangerOutline">
             {volunteer ? "Decline visit" : "Cancel visit"}
           </Link>

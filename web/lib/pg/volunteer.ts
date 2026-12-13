@@ -14,10 +14,11 @@ import {
   type Visit,
 } from "../model";
 import { makePasswordHash, verifyPassword } from "./password";
-import { acceptedText } from "./sms";
+import { acceptedText, volunteerCannotComeText } from "./sms";
 import {
   birthYear,
   capitalize,
+  familyContact,
   checkEmailFree,
   email,
   findCity,
@@ -343,7 +344,7 @@ async function skillsOf(sql: Sql, userId: number): Promise<string[]> {
  * F10: at most one confirmed visit per day (Vienna time) per volunteer. The database also has a
  * unique index for this (one_visit_per_day_per_volunteer); the check here gives a clear message.
  */
-async function acceptVisit(sql: Sql, userId: number, id: number): Promise<ActionResult> {
+async function acceptVisit(sql: Sql, userId: number, id: number): Promise<ActionResult | undefined> {
   const [sameDay] = await sql<{ title: string }[]>`
     SELECT other.title
     FROM visit_requests r
@@ -363,8 +364,9 @@ async function acceptVisit(sql: Sql, userId: number, id: number): Promise<Action
       AND u.id = ${userId}
     RETURNING r.title, r.starts_at, u.full_name AS name`;
   if (!taken) throw new Validation("This visit is no longer available.");
-  // The route sends this SMS after the commit (only to SMS_TO from .env).
-  return { sms: acceptedText(taken.name, taken.title, taken.starts_at) };
+  // The route sends this SMS after the commit (only to SMS_TO from .env), for the family.
+  const relative = await familyContact(sql, id);
+  return relative ? { sms: acceptedText(relative, taken.name, taken.title, taken.starts_at) } : undefined;
 }
 
 /**
@@ -373,11 +375,16 @@ async function acceptVisit(sql: Sql, userId: number, id: number): Promise<Action
  *    so everyone can take it again;
  *  - a suggestion just stops being suggested; the request stays open for others.
  */
-async function declineVisit(sql: Sql, userId: number, id: number, why: string) {
-  const freed = await sql`
+async function declineVisit(
+  sql: Sql,
+  userId: number,
+  id: number,
+  why: string,
+): Promise<ActionResult | undefined> {
+  const freed = await sql<{ title: string; starts_at: Date }[]>`
     UPDATE visit_requests SET status = 'open', volunteer_id = NULL
     WHERE id = ${id} AND volunteer_id = ${userId} AND status = 'confirmed' AND starts_at > now()
-    RETURNING id`;
+    RETURNING title, starts_at`;
   if (!freed.length) {
     const [suggestion] = await sql`
       SELECT sg.id FROM visit_suggestions sg JOIN visit_requests r ON r.id = sg.visit_request_id
@@ -388,6 +395,12 @@ async function declineVisit(sql: Sql, userId: number, id: number, why: string) {
   await sql`
     INSERT INTO visit_declines (visit_request_id, volunteer_id, reason)
     VALUES (${id}, ${userId}, ${why})`;
+  if (!freed.length) return;
+  // The volunteer had confirmed: the family gets an SMS (sent by the route after the commit).
+  const relative = await familyContact(sql, id);
+  const [me] = await sql<{ full_name: string }[]>`SELECT full_name FROM users WHERE id = ${userId}`;
+  if (relative)
+    return { sms: volunteerCannotComeText(relative, me.full_name, freed[0].title, freed[0].starts_at) };
 }
 
 /** Report after the visit: one per visit (visit_reports), and the visit becomes 'completed'. */

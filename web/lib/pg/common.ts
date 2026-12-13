@@ -112,6 +112,22 @@ export const PENDING_MESSAGE =
   "Your account is waiting for a manager’s approval. You can sign in once it is approved.";
 
 /** The role of a signed-in PostgreSQL user, or undefined if the row is gone. */
+/**
+ * The relative an SMS about a visit is for: the one who created the request ("Your contact"),
+ * or, if that account is gone, the first linked relative by name.
+ */
+export async function familyContact(sql: Sql, requestId: number): Promise<string | undefined> {
+  const [row] = await sql<{ full_name: string }[]>`
+    SELECT u.full_name
+    FROM visit_requests r
+    JOIN care_recipient_relatives crr ON crr.care_recipient_id = r.care_recipient_id
+    JOIN users u ON u.id = crr.relative_id
+    WHERE r.id = ${requestId}
+    ORDER BY (u.id = r.created_by) DESC, u.full_name
+    LIMIT 1`;
+  return row?.full_name;
+}
+
 export async function roleOf(sql: Sql, userId: number) {
   const [user] = await sql<{ role: string }[]>`SELECT role FROM users WHERE id = ${userId}`;
   return user?.role;

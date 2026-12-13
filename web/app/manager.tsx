@@ -230,8 +230,9 @@ export function Suggest() {
             }}
           >
             <p className="muted fine">
-              Best match first. The percentage combines visits with this person
-              before, shared interests, fit for this visit and wanted skills.
+              {result.status === "fallback"
+                ? "Recommendations are unavailable, showing all available volunteers."
+                : "Best match first. The percentage combines visits with this person before, shared interests, fit for this visit and wanted skills."}
             </p>
             {result.items.map((r) => (
               <label className="option" key={r.volunteer}>
@@ -240,11 +241,15 @@ export function Suggest() {
                     <Link to={"volunteer/" + userKey(r.volunteer)}>
                       <strong>{r.name}</strong>
                     </Link>
-                    <strong>{Math.round(r.score * 100)}%</strong>
+                    {"score" in r && (
+                      <strong>{Math.round(r.score * 100)}%</strong>
+                    )}
                   </span>
-                  <span className="muted fine">
-                    {matchLine(r, v, p ? p.first : "this person")}
-                  </span>
+                  {"score" in r && (
+                    <span className="muted fine">
+                      {matchLine(r, v, p ? p.first : "this person")}
+                    </span>
+                  )}
                 </div>
                 {v.offers.includes(r.volunteer) ? (
                   <span>Sent</span>
