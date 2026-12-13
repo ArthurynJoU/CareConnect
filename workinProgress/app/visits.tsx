@@ -1,0 +1,582 @@
+"use client";
+import { useState } from "react";
+import { addDays, addWeeks, format, isSameDay, startOfWeek } from "date-fns";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  MapPin,
+  Phone,
+  Search,
+  Star,
+  LockKeyhole,
+} from "lucide-react";
+import {
+  fullName,
+  impressions,
+  isDue,
+  isOpen,
+  profileFields,
+  duration,
+  upcoming,
+  type Visit,
+} from "@/lib/model";
+import {
+  Area,
+  Back,
+  Btn,
+  Card,
+  Detail,
+  Empty,
+  Field,
+  Form,
+  Link,
+  Section,
+  Status,
+  useCare,
+  Heading,
+  Missing,
+} from "./ui";
+
+export const when = (v: Visit) =>
+  format(v.start, "EEE d MMM, HH:mm") +
+  " – " +
+  format(v.start + v.minutes * 60000, "HH:mm");
+export function Visits({
+  items,
+  empty = "No visits yet.",
+}: {
+  items: Visit[];
+  empty?: string;
+}) {
+  const { view } = useCare();
+  if (!items.length) return <Empty>{empty}</Empty>;
+  return (
+    <div className="stack tight">
+      {items.map((v) => {
+        const p = view.people.find((p) => p.id === v.recipient);
+        return (
+          <Link key={v.id} to={"visit/" + v.id} kind="visitRow">
+            <span className="stamp">
+              <span>{format(v.start, "MMM")}</span>
+              <strong>{format(v.start, "d")}</strong>
+            </span>
+            <span className="grow">
+              <strong>{v.title}</strong>
+              <span className="muted fine">
+                {format(v.start, "HH:mm")} · {duration(v.minutes)}
+                {p ? " · " + fullName(p) : ""}
+              </span>
+            </span>
+            <Status v={v} />
+            <ChevronRight />
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+function TaskActions({ v }: { v: Visit }) {
+  const { me, run, go, notify } = useCare();
+  const offer = v.offers.includes(me.id);
+  if (me.status !== "approved")
+    return <p className="muted">Account approval required to accept visits.</p>;
+  return (
+    <div className="actions">
+      <Btn
+        onClick={async () => {
+          if (await run("accept", { id: v.id })) {
+            go("visit/" + v.id);
+            notify("Visit accepted.");
+          }
+        }}
+      >
+        Accept visit
+      </Btn>
+      {offer && (
+        <Btn
+          kind="secondary"
+          onClick={async () => {
+            if (await run("decline", { id: v.id })) {
+              go("dashboard");
+              notify("Suggestion declined.");
+            }
+          }}
+        >
+          Decline
+        </Btn>
+      )}
+    </div>
+  );
+}
+export function Task({ v }: { v: Visit }) {
+  const { me } = useCare();
+  return (
+    <Card className="task">
+      <h3>{v.title}</h3>
+      <p className="iconText">
+        <CalendarDays />
+        {when(v)} · {duration(v.minutes)}
+      </p>
+      <p className="iconText">
+        <MapPin />
+        {v.area}
+      </p>
+      {v.skills && (
+        <p className="iconText">
+          <Star />
+          {v.skills}
+        </p>
+      )}
+      <div className="spread">
+        <Link to={"visit/" + v.id}>
+          View task
+          <ChevronRight />
+        </Link>
+        {v.offers.includes(me.id) && <TaskActions v={v} />}
+      </div>
+    </Card>
+  );
+}
+export function Feed() {
+  const { me, view } = useCare(),
+    [q, setQ] = useState(""),
+    [date, setDate] = useState("");
+  if (me.role !== "volunteer") return <Missing />;
+  const tasks = view.visits.filter(
+    (v) =>
+      isOpen(v) &&
+      upcoming(v) &&
+      (!date || format(v.start, "yyyy-MM-dd") === date) &&
+      [v.area, v.title, v.skills, v.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <h1>Community task feed</h1>
+      <div className="filters">
+        <Field
+          label="Search"
+          type="search"
+          icon={Search}
+          placeholder="Activity, area or skill"
+          required={false}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Field
+          label="Date"
+          type="date"
+          required={false}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        {(q || date) && (
+          <Btn
+            kind="secondary"
+            onClick={() => {
+              setDate("");
+              setQ("");
+            }}
+          >
+            Clear
+          </Btn>
+        )}
+      </div>
+      <Section title={"Open requests (" + tasks.length + ")"}>
+        {tasks.length ? (
+          tasks.map((v) => <Task v={v} key={v.id} />)
+        ) : (
+          <Empty icon={ClipboardList}>
+            {q || date ? "No matching visits." : "No open requests."}
+          </Empty>
+        )}
+      </Section>
+    </>
+  );
+}
+export function Schedule() {
+  const { view, me } = useCare();
+  const [offset, setOffset] = useState(0),
+    [day, setDay] = useState<number | null>(null);
+  const from = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), offset),
+    to = addDays(from, 7);
+  const own = view.visits.filter((v) => me.role !== "volunteer" || !isOpen(v));
+  const week = own.filter(
+    (v) => v.start >= from.getTime() && v.start < to.getTime(),
+  );
+  const due = own.filter((v) => isDue(v) && v.start < from.getTime());
+  function jump(n: number) {
+    setOffset(n);
+    setDay(null);
+  }
+  return (
+    <>
+      <Heading
+        action={
+          me.role === "family" && (
+            <Link to="request" kind="btn">
+              Request a visit
+            </Link>
+          )
+        }
+      >
+        {me.role === "volunteer" ? "My visits" : "Visit schedule"}
+      </Heading>
+      <Card>
+        <div className="spread">
+          <h2>
+            {format(from, "d MMM")} – {format(addDays(from, 6), "d MMM yyyy")}
+          </h2>
+          <div className="row">
+            <button
+              className="square"
+              onClick={() => jump(offset - 1)}
+              aria-label="Previous week"
+            >
+              <ChevronLeft />
+            </button>
+            <Btn kind="secondary slim" onClick={() => jump(0)}>
+              Today
+            </Btn>
+            <button
+              className="square"
+              onClick={() => jump(offset + 1)}
+              aria-label="Next week"
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        </div>
+        <div className="week">
+          {Array.from({ length: 7 }, (_, i) => {
+            const date = addDays(from, i),
+              count = week.filter((v) => isSameDay(v.start, date)).length;
+            return (
+              <button
+                key={i}
+                aria-pressed={i === day}
+                className={isSameDay(date, Date.now()) ? "today" : ""}
+                onClick={() => setDay(day === i ? null : i)}
+              >
+                <span>{format(date, "EEE")}</span>
+                <strong>{format(date, "d")}</strong>
+                <span className="fine">
+                  {count ? (
+                    <>
+                      {count}
+                      <span> {count === 1 ? "visit" : "visits"}</span>
+                    </>
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+      {me.role === "volunteer" && !!due.length && (
+        <Section title="Earlier reports due">
+          <Visits items={due} />
+        </Section>
+      )}
+      <Section
+        title={
+          day === null
+            ? offset === 0
+              ? "This week"
+              : "Visits"
+            : format(addDays(from, day), "EEEE d MMMM")
+        }
+        action={
+          day !== null && (
+            <Btn kind="plain" onClick={() => setDay(null)}>
+              Show week
+            </Btn>
+          )
+        }
+      >
+        <Visits
+          items={week.filter(
+            (v) => day === null || isSameDay(v.start, addDays(from, day)),
+          )}
+          empty={
+            day === null ? "No visits this week." : "No visits on this day."
+          }
+        />
+      </Section>
+      {!offset && day === null && own.some((v) => v.start >= to.getTime()) && (
+        <Section title="Later visits">
+          <Visits items={own.filter((v) => v.start >= to.getTime())} />
+        </Section>
+      )}
+    </>
+  );
+}
+export function Reports() {
+  const { view } = useCare();
+  return (
+    <>
+      <h1>Visit reports</h1>
+      <Visits
+        items={view.visits.filter((v) => v.report).reverse()}
+        empty="No reports yet."
+      />
+    </>
+  );
+}
+function ReportForm({ v }: { v: Visit }) {
+  const { run, go, notify } = useCare();
+  return (
+    <div className="stack narrow">
+      <Back to={"visit/" + v.id}>Visit details</Back>
+      <h1>Visit report</h1>
+      <Card>
+        <h2>{v.title}</h2>
+        <p>{when(v)}</p>
+        <Form
+          submit={async (b) => {
+            if (
+              await run("report", {
+                ...b,
+                id: v.id,
+                minutes: Number(b.minutes),
+              })
+            ) {
+              go("visit/" + v.id);
+              notify("Report submitted.");
+            }
+          }}
+        >
+          <fieldset className="stack tight">
+            <legend>How did the visit go?</legend>
+            {impressions.map((x) => (
+              <label key={x} className="option">
+                <strong className="grow">{x}</strong>
+                <input type="radio" name="impression" value={x} required />
+              </label>
+            ))}
+          </fieldset>
+          <Field
+            label="Time spent in minutes"
+            type="number"
+            min={1}
+            max={1440}
+            defaultValue={v.minutes}
+            name="minutes"
+          />
+          <Area label="Notes for the family (optional)" name="notes" rows={5} />
+          <Btn type="submit">Submit report</Btn>
+        </Form>
+      </Card>
+    </div>
+  );
+}
+function Cancel({ v }: { v: Visit }) {
+  const { run, me, go, notify } = useCare();
+  return (
+    <div className="stack narrow">
+      <h1>Cancel this visit?</h1>
+      <Card>
+        <h2>{v.title}</h2>
+        <p>{when(v)}</p>
+        <Form
+          submit={async (b) => {
+            if (await run("cancel", { ...b, id: v.id })) {
+              go("dashboard");
+              notify("Visit cancelled.");
+            }
+          }}
+        >
+          {me.role === "volunteer" && (
+            <>
+              <Area name="reason" label="Reason for the manager" required />
+              <Area
+                name="handover"
+                label="Notes for the next volunteer (optional)"
+              />
+            </>
+          )}
+          <div className="actions">
+            <Link kind="btn secondary" to={"visit/" + v.id}>
+              Keep visit
+            </Link>
+            <Btn kind="danger" type="submit">
+              Cancel visit
+            </Btn>
+          </div>
+        </Form>
+      </Card>
+    </div>
+  );
+}
+export function Review({ v }: { v: Visit }) {
+  const { run, go, notify } = useCare();
+  async function review(status: string) {
+    if (await run("review", { id: v.id, status })) {
+      go("coordination");
+      notify("Request " + status + ".");
+    }
+  }
+  return (
+    <div className="actions">
+      <Btn disabled={v.start <= Date.now()} onClick={() => review("approved")}>
+        Approve
+      </Btn>
+      <Btn kind="dangerOutline" onClick={() => review("declined")}>
+        Decline
+      </Btn>
+    </div>
+  );
+}
+export function VisitDetails() {
+  const { view, me, keyId, route, run, notify } = useCare();
+  const v = view.visits.find((v) => v.id === keyId);
+  if (!v) return <Missing />;
+  const family = me.role === "family",
+    manager = me.role === "manager",
+    volunteer = me.role === "volunteer";
+  const p = view.people.find((p) => p.id === v.recipient),
+    assigned = view.members.find((m) => m.id === v.volunteer),
+    report = v.report;
+  const canCancel =
+    !manager && upcoming(v) && (family || v.volunteer === me.id);
+  if (route === "report" && isDue(v) && volunteer) return <ReportForm v={v} />;
+  if (route === "cancel" && canCancel) return <Cancel v={v} />;
+  const back = manager
+    ? "coordination"
+    : volunteer && isOpen(v)
+      ? "feed"
+      : family && report
+        ? "reports"
+        : "schedule";
+  return (
+    <>
+      <Back to={back}>
+        {
+          {
+            coordination: "Coordination",
+            feed: "Community task feed",
+            reports: "Visit reports",
+            schedule: volunteer ? "My visits" : "Visit schedule",
+          }[back]
+        }
+      </Back>
+      <Heading action={<Status v={v} />}>{v.title}</Heading>
+      {report && (
+        <Card>
+          <h2>Visit report</h2>
+          <div className="details">
+            <Detail title="Impression">{report.impression}</Detail>
+            <Detail title="Time spent">{duration(report.minutes)}</Detail>
+            <Detail title="Notes for the family">{report.notes}</Detail>
+            {!family && <Detail title="Feedback">{report.feedback}</Detail>}
+          </div>
+          {family && (
+            <Form
+              submit={async (b) => {
+                if (await run("feedback", { id: v.id, ...b }))
+                  notify("Feedback saved.");
+              }}
+            >
+              <Area
+                name="feedback"
+                label="Feedback for the volunteer"
+                defaultValue={report.feedback}
+              />
+              <div>
+                <Btn type="submit">Save feedback</Btn>
+              </div>
+            </Form>
+          )}
+        </Card>
+      )}
+      <Card>
+        <h2>{volunteer && isOpen(v) ? "Task details" : "Visit details"}</h2>
+        <div className="details">
+          {p && (
+            <Detail title="Name">
+              {volunteer ? (
+                fullName(p)
+              ) : (
+                <Link to={"person/" + p.id}>{fullName(p)}</Link>
+              )}
+            </Detail>
+          )}
+          {assigned && <Detail title="Volunteer">{fullName(assigned)}</Detail>}
+          <Detail title="When">{when(v)}</Detail>
+          <Detail title="Duration">{duration(v.minutes)}</Detail>
+          <Detail title="Area">{v.area}</Detail>
+          <Detail title="Meeting point">{v.address}</Detail>
+          <Detail title="Description">{v.description}</Detail>
+          <Detail title="Skills">{v.skills}</Detail>
+          {(manager || volunteer) && (
+            <Detail title="Handover notes">{v.handover}</Detail>
+          )}
+        </div>
+        {manager && v.status === "pending" && <Review v={v} />}
+        {manager && isOpen(v) && v.start > Date.now() && (
+          <div>
+            <Link kind="btn" to={"suggest/" + v.id}>
+              {v.status === "replacement"
+                ? "Find a replacement"
+                : "Suggest to volunteers"}
+            </Link>
+          </div>
+        )}
+        {volunteer && isOpen(v) && (
+          <>
+            <p className="iconText">
+              <LockKeyhole />
+              The profile and meeting point are available after acceptance.
+            </p>
+            <TaskActions v={v} />
+          </>
+        )}
+        {volunteer && v.status === "confirmed" && (
+          <div className="actions">
+            {isDue(v) ? (
+              <Link kind="btn" to={"report/" + v.id}>
+                Submit visit report
+              </Link>
+            ) : (
+              <p className="muted">You can submit a report after the visit.</p>
+            )}
+            <Link to="guides">Guidelines</Link>
+          </div>
+        )}
+      </Card>
+      {p && volunteer && (
+        <Card>
+          <h2>Profile</h2>
+          <div className="details">
+            {Object.entries(profileFields).map(([field, label]) => (
+              <Detail key={field} title={label}>
+                {p[field as keyof typeof profileFields]}
+              </Detail>
+            ))}
+            <Detail title="Emergency contact">
+              {p.contact}{" "}
+              <a
+                href={"tel:" + p.phone.replace(/[^\d+]/g, "")}
+                className="link"
+              >
+                <Phone />
+                {p.phone}
+              </a>
+            </Detail>
+          </div>
+        </Card>
+      )}
+      {canCancel && (
+        <div>
+          <Link to={"cancel/" + v.id} kind="btn dangerOutline">
+            Cancel visit
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
