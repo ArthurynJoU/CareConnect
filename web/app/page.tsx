@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   AlertCircle,
   CalendarPlus,
+  ChevronRight,
+  Ellipsis,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -29,7 +31,9 @@ import {
 import {
   useCare,
   Context,
+  Card,
   Link,
+  Missing,
   type Result,
   type Data,
 } from "./ui";
@@ -59,6 +63,95 @@ const pages: Record<Role, NavItem[]> = {
     ["guides", "Guidelines", BookOpen],
   ],
 };
+/**
+ * Phone (up to 760 px): a bottom tab bar instead of the sidebar, with the same items and icons
+ * but short labels. At most 4 tabs (24 px labels do not fit 5 at 375 px): a role with more
+ * items gets 3 tabs and "More", which opens a page with the rest (full names, same icons).
+ */
+const tabs: Record<Role, { main: [string, string][]; more: string[] }> = {
+  volunteer: {
+    main: [["dashboard", "Home"], ["feed", "Tasks"], ["schedule", "Visits"], ["guides", "Guide"]],
+    more: [],
+  },
+  family: {
+    main: [["dashboard", "Home"], ["request", "Request"], ["schedule", "Visits"]],
+    more: ["people", "reports"],
+  },
+  manager: {
+    main: [["dashboard", "Home"], ["coordination", "Tasks"], ["people", "People"]],
+    more: ["organisation", "guides"],
+  },
+};
+/** All menu items of a role: Dashboard and the role's pages (sidebar order). */
+const menuOf = (role: Role): NavItem[] => [
+  ["dashboard", "Dashboard", LayoutDashboard],
+  ...pages[role],
+];
+/** Which menu item is marked for a route (sidebar and tab bar). */
+function activeOf(route: string, role: Role) {
+  return (
+    (
+      {
+        edit: "people",
+        person: "people",
+        suggest: "coordination",
+        volunteer: "coordination",
+        guide: "guides",
+        report: "schedule",
+        cancel: "schedule",
+        cancelled: "schedule",
+        reschedule: "schedule",
+        decline: "schedule",
+        reject: "coordination",
+        visit: role === "manager" ? "coordination" : "schedule",
+      } as Record<string, string>
+    )[route] || route
+  );
+}
+function TabBar() {
+  const { me, route } = useCare();
+  const { main, more } = tabs[me.role];
+  const icons = Object.fromEntries(menuOf(me.role).map(([to, , Icon]) => [to, Icon]));
+  const active = activeOf(route, me.role);
+  const items: [string, string, LucideIcon][] = main.map(([to, label]) => [to, label, icons[to]]);
+  if (more.length) items.push(["more", "More", Ellipsis]);
+  const current = route === "more" || more.includes(active) ? "more" : active;
+  return (
+    <nav className="tabbar" aria-label="Main navigation">
+      {items.map(([to, label, Icon]) => (
+        <Link
+          key={to}
+          to={to}
+          kind="tab"
+          aria-current={current === to ? "page" : undefined}
+        >
+          <Icon aria-hidden />
+          <span>{label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+/** "More" on the phone: the menu items that have no tab, with their full names. */
+function More() {
+  const { me } = useCare();
+  const items = menuOf(me.role).filter(([to]) => tabs[me.role].more.includes(to));
+  if (!items.length) return <Missing />;
+  return (
+    <>
+      <h1>More</h1>
+      <Card className="lines">
+        {items.map(([to, label, Icon]) => (
+          <Link key={to} to={to} kind="line">
+            <Icon aria-hidden />
+            <strong className="grow">{label}</strong>
+            <ChevronRight aria-hidden />
+          </Link>
+        ))}
+      </Card>
+    </>
+  );
+}
 const links = [
   ["about", "About us"],
   ["contact", "Contact"],
@@ -101,6 +194,7 @@ const privatePages: Record<string, () => React.ReactNode> = {
   volunteer: VolunteerProfile,
   organisation: Organisation,
   reject: VisitDetails,
+  more: More,
 };
 function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
   const { me, route } = useCare(),
@@ -146,7 +240,9 @@ function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
           title="Emergency contact"
         >
           <Phone size={18} />
-          <span>Emergency contact</span>
+          <span className="long">Emergency contact</span>
+          {/* Phone: shortened, without the icon */}
+          <span className="short">Emergency</span>
         </Link>
         {me ? (
           <Link
@@ -194,25 +290,8 @@ function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
 function Sidebar({ open, close }: { open: boolean; close: () => void }) {
   // Account and Log out are not here: the name in the header opens the account page.
   const { me, route } = useCare();
-  const items: NavItem[] = [["dashboard", "Dashboard", LayoutDashboard]];
-  items.push(...pages[me.role]);
-  const active =
-    (
-      {
-        edit: "people",
-        person: "people",
-        suggest: "coordination",
-        volunteer: "coordination",
-        guide: "guides",
-        report: "schedule",
-        cancel: "schedule",
-        cancelled: "schedule",
-        reschedule: "schedule",
-        decline: "schedule",
-        reject: "coordination",
-        visit: me.role === "manager" ? "coordination" : "schedule",
-      } as Record<string, string>
-    )[route] || route;
+  const items = menuOf(me.role);
+  const active = activeOf(route, me.role);
   return (
     <>
       {open && (
@@ -450,6 +529,7 @@ export default function App() {
           </div>
         </main>
         {!me && <Footer />}
+        {me && <TabBar />}
         {toast && (
           <div
             role={toast.error ? "alert" : "status"}

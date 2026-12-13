@@ -359,18 +359,24 @@ export function Schedule() {
                 onClick={() => setDay(day === i ? null : i)}
               >
                 <span>{format(date, "EEE")}</span>
+                {/* Phone: only the first letter (M T W ...) */}
+                <span className="dayShort" aria-hidden>
+                  {format(date, "EEEEE")}
+                </span>
                 <strong>{format(date, "d")}</strong>
                 <span className="fine dayNote">
-                  {/* Status = colour + icon + text */}
+                  {/* Status = colour + icon + text (on the phone the legend gives the text) */}
                   {active ? (
                     <>
                       <CalendarCheck size={18} aria-hidden />
-                      {active === 1 ? "1 visit" : active + " visits"}
+                      <em className="noteText">
+                        {active === 1 ? "1 visit" : active + " visits"}
+                      </em>
                     </>
                   ) : that.length ? (
                     <>
                       <CircleX size={18} aria-hidden />
-                      Cancelled
+                      <em className="noteText">Cancelled</em>
                     </>
                   ) : null}
                 </span>
@@ -378,6 +384,11 @@ export function Schedule() {
             );
           })}
         </div>
+        {/* Phone only: what the markers in the day cells mean */}
+        <p className="weekLegend muted" aria-hidden>
+          <CalendarCheck size={18} /> visit
+          <CircleX size={18} /> cancelled
+        </p>
       </Card>
       {me.role === "volunteer" && (
         <Section title="Needs a report">
