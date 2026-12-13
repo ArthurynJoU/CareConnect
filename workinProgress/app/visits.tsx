@@ -11,8 +11,10 @@ import {
   Search,
   Star,
   LockKeyhole,
+  MessageSquare,
 } from "lucide-react";
 import {
+  durationResults,
   fullName,
   impressions,
   isDue,
@@ -33,6 +35,7 @@ import {
   Form,
   Link,
   Section,
+  Select,
   Status,
   useCare,
   Heading,
@@ -80,6 +83,7 @@ export function Visits({
 function TaskActions({ v }: { v: Visit }) {
   const { me, run, go, notify } = useCare();
   const offer = v.offers.includes(me.id);
+  // Volunteers in PostgreSQL may accept one visit per day; the server checks it.
   if (me.status !== "approved")
     return <p className="muted">Account approval required to accept visits.</p>;
   return (
@@ -95,17 +99,9 @@ function TaskActions({ v }: { v: Visit }) {
         Accept visit
       </Btn>
       {offer && (
-        <Btn
-          kind="secondary"
-          onClick={async () => {
-            if (await run("decline", { id: v.id })) {
-              go("dashboard");
-              notify("Suggestion declined.");
-            }
-          }}
-        >
+        <Link kind="btn secondary" to={"decline/" + v.id}>
           Decline
-        </Btn>
+        </Link>
       )}
     </div>
   );
@@ -129,6 +125,12 @@ export function Task({ v }: { v: Visit }) {
           {v.skills}
         </p>
       )}
+      {v.note && (
+        <p className="iconText">
+          <MessageSquare />
+          Note from the manager: {v.note}
+        </p>
+      )}
       <div className="spread">
         <Link to={"visit/" + v.id}>
           View task
@@ -142,13 +144,18 @@ export function Task({ v }: { v: Visit }) {
 export function Feed() {
   const { me, view } = useCare(),
     [q, setQ] = useState(""),
-    [date, setDate] = useState("");
+    [date, setDate] = useState(""),
+    [city, setCity] = useState(me?.city ?? ""),
+    [skill, setSkill] = useState("");
   if (me.role !== "volunteer") return <Missing />;
+  const filtered = !!(q || date || city || skill);
   const tasks = view.visits.filter(
     (v) =>
       isOpen(v) &&
       upcoming(v) &&
       (!date || format(v.start, "yyyy-MM-dd") === date) &&
+      (!city || v.area === city) &&
+      (!skill || v.skills.split(", ").includes(skill)) &&
       [v.area, v.title, v.skills, v.description]
         .join(" ")
         .toLowerCase()
@@ -157,7 +164,7 @@ export function Feed() {
   return (
     <>
       <h1>Community task feed</h1>
-      <div className="filters">
+      <div className="filters wide">
         <Field
           label="Search"
           type="search"
@@ -174,12 +181,36 @@ export function Feed() {
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-        {(q || date) && (
+        <Select
+          label="City"
+          required={false}
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+        >
+          <option value="">All cities</option>
+          {view.options.cities.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </Select>
+        <Select
+          label="Skill"
+          required={false}
+          value={skill}
+          onChange={(e) => setSkill(e.target.value)}
+        >
+          <option value="">All skills</option>
+          {view.options.skills.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </Select>
+        {filtered && (
           <Btn
             kind="secondary"
             onClick={() => {
               setDate("");
               setQ("");
+              setCity("");
+              setSkill("");
             }}
           >
             Clear
@@ -191,7 +222,7 @@ export function Feed() {
           tasks.map((v) => <Task v={v} key={v.id} />)
         ) : (
           <Empty icon={ClipboardList}>
-            {q || date ? "No matching visits." : "No open requests."}
+            {filtered ? "No matching visits." : "No open requests."}
           </Empty>
         )}
       </Section>
@@ -204,7 +235,10 @@ export function Schedule() {
     [day, setDay] = useState<number | null>(null);
   const from = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), offset),
     to = addDays(from, 7);
-  const own = view.visits.filter((v) => me.role !== "volunteer" || !isOpen(v));
+  const own = view.visits.filter(
+    (v) =>
+      me.role !== "volunteer" || !isOpen(v) || v.previous.includes(me.id),
+  );
   const week = own.filter(
     (v) => v.start >= from.getTime() && v.start < to.getTime(),
   );
@@ -339,11 +373,7 @@ function ReportForm({ v }: { v: Visit }) {
         <Form
           submit={async (b) => {
             if (
-              await run("report", {
-                ...b,
-                id: v.id,
-                minutes: Number(b.minutes),
-              })
+              await run("report", { ...b, id: v.id })
             ) {
               go("visit/" + v.id);
               notify("Report submitted.");
@@ -359,14 +389,15 @@ function ReportForm({ v }: { v: Visit }) {
               </label>
             ))}
           </fieldset>
-          <Field
-            label="Time spent in minutes"
-            type="number"
-            min={1}
-            max={1440}
-            defaultValue={v.minutes}
-            name="minutes"
-          />
+          <fieldset className="stack tight">
+            <legend>How long was the visit?</legend>
+            {Object.entries(durationResults).map(([id, label]) => (
+              <label key={id} className="option">
+                <strong className="grow">{label}</strong>
+                <input type="radio" name="duration" value={id} required />
+              </label>
+            ))}
+          </fieldset>
           <Area label="Notes for the family (optional)" name="notes" rows={5} />
           <Btn type="submit">Submit report</Btn>
         </Form>
@@ -375,7 +406,7 @@ function ReportForm({ v }: { v: Visit }) {
   );
 }
 function Cancel({ v }: { v: Visit }) {
-  const { run, me, go, notify } = useCare();
+  const { run, go, notify } = useCare();
   return (
     <div className="stack narrow">
       <h1>Cancel this visit?</h1>
@@ -390,21 +421,54 @@ function Cancel({ v }: { v: Visit }) {
             }
           }}
         >
-          {me.role === "volunteer" && (
-            <>
-              <Area name="reason" label="Reason for the manager" required />
-              <Area
-                name="handover"
-                label="Notes for the next volunteer (optional)"
-              />
-            </>
-          )}
           <div className="actions">
             <Link kind="btn secondary" to={"visit/" + v.id}>
               Keep visit
             </Link>
             <Btn kind="danger" type="submit">
               Cancel visit
+            </Btn>
+          </div>
+        </Form>
+      </Card>
+    </div>
+  );
+}
+/**
+ * One screen for a volunteer to decline, with a required reason (saved in visit_declines):
+ * - a suggested visit: it stays open for other volunteers;
+ * - a visit they already took: it becomes open again for everyone.
+ */
+function Decline({ v }: { v: Visit }) {
+  const { run, me, go, notify } = useCare();
+  const taken = v.volunteer === me.id;
+  return (
+    <div className="stack narrow">
+      <Back to={"visit/" + v.id}>Visit details</Back>
+      <h1>Decline this visit?</h1>
+      <Card>
+        <h2>{v.title}</h2>
+        <p>{when(v)}</p>
+        <p className="muted">
+          {taken
+            ? "The visit will be open again, so another volunteer can take it."
+            : "The visit stays open for other volunteers."}
+        </p>
+        <Form
+          submit={async (b) => {
+            if (await run(taken ? "cancel" : "decline", { ...b, id: v.id })) {
+              go("dashboard");
+              notify("Visit declined.");
+            }
+          }}
+        >
+          <Area name="reason" label="Reason for the manager" required />
+          <div className="actions">
+            <Link kind="btn secondary" to={"visit/" + v.id}>
+              {taken ? "Keep visit" : "Back"}
+            </Link>
+            <Btn kind="danger" type="submit">
+              Decline visit
             </Btn>
           </div>
         </Form>
@@ -444,7 +508,10 @@ export function VisitDetails() {
   const canCancel =
     !manager && upcoming(v) && (family || v.volunteer === me.id);
   if (route === "report" && isDue(v) && volunteer) return <ReportForm v={v} />;
-  if (route === "cancel" && canCancel) return <Cancel v={v} />;
+  if (route === "cancel" && canCancel)
+    return volunteer ? <Decline v={v} /> : <Cancel v={v} />;
+  if (route === "decline" && volunteer && v.offers.includes(me.id))
+    return <Decline v={v} />;
   const back = manager
     ? "coordination"
     : volunteer && isOpen(v)
@@ -470,7 +537,15 @@ export function VisitDetails() {
           <h2>Visit report</h2>
           <div className="details">
             <Detail title="Impression">{report.impression}</Detail>
-            <Detail title="Time spent">{duration(report.minutes)}</Detail>
+            {report.duration ? (
+              <Detail title="Duration">
+                {durationResults[report.duration]}
+              </Detail>
+            ) : (
+              <Detail title="Time spent">
+                {report.minutes ? duration(report.minutes) : ""}
+              </Detail>
+            )}
             <Detail title="Notes for the family">{report.notes}</Detail>
             {!family && <Detail title="Feedback">{report.feedback}</Detail>}
           </div>
@@ -512,8 +587,9 @@ export function VisitDetails() {
           <Detail title="Meeting point">{v.address}</Detail>
           <Detail title="Description">{v.description}</Detail>
           <Detail title="Skills">{v.skills}</Detail>
-          {(manager || volunteer) && (
-            <Detail title="Handover notes">{v.handover}</Detail>
+          {manager && <Detail title="Handover notes">{v.handover}</Detail>}
+          {volunteer && v.note && (
+            <Detail title="Note from the manager">{v.note}</Detail>
           )}
         </div>
         {manager && v.status === "pending" && <Review v={v} />}
@@ -528,9 +604,17 @@ export function VisitDetails() {
         )}
         {volunteer && isOpen(v) && (
           <>
+            {v.status === "rescheduled" && v.previous.includes(me.id) && (
+              <p className="muted">
+                The time of this visit was changed, so it is no longer
+                yours. You can accept it again if it still suits you.
+              </p>
+            )}
             <p className="iconText">
               <LockKeyhole />
-              The profile and meeting point are available after acceptance.
+              {v.address
+                ? "The profile is available after acceptance."
+                : "The profile and meeting point are available after acceptance."}
             </p>
             <TaskActions v={v} />
           </>
@@ -573,7 +657,7 @@ export function VisitDetails() {
       {canCancel && (
         <div>
           <Link to={"cancel/" + v.id} kind="btn dangerOutline">
-            Cancel visit
+            {volunteer ? "Decline visit" : "Cancel visit"}
           </Link>
         </div>
       )}

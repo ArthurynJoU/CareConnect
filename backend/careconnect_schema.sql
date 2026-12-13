@@ -308,12 +308,14 @@ INSERT INTO guidelines (title, body, sort_order) VALUES
 -- =====================================================================
 -- Pattern used below: a list of rows in VALUES, joined to other tables by e-mail or name,
 -- so no id numbers have to be typed by hand.
--- Passwords are not real hashes. E-mails use example.com.
+-- Every test user has the same password: careconnect123 (test data only, never in production).
+--   password_hash stores salt and hash in one string: pbkdf2$<iterations>$<salt>$<hash>
+--   (PBKDF2-SHA-256, the same function the React app uses). E-mails use example.com.
 
 -- Managers: Sabine (main manager, Vienna) and Katrin (Graz and Linz)
 INSERT INTO users (role, full_name, email, phone, password_hash, consent_at, account_status) VALUES
-                                                                                                 ('manager', 'Sabine Mayrhofer', 'sabine.mayrhofer@example.com', '+43 660 100 0001', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('manager', 'Katrin Lehner',    'katrin.lehner@example.com',    '+43 660 100 0002', 'not-a-real-hash', now(), 'approved');
+                                                                                                 ('manager', 'Sabine Mayrhofer', 'sabine.mayrhofer@example.com', '+43 660 100 0001', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('manager', 'Katrin Lehner',    'katrin.lehner@example.com',    '+43 660 100 0002', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved');
 
 INSERT INTO managers (user_id, can_approve_managers)
 SELECT id, email = 'sabine.mayrhofer@example.com'      -- only Sabine may approve new managers
@@ -329,13 +331,13 @@ FROM (VALUES ('sabine.mayrhofer@example.com', 'Vienna'),
 
 -- Volunteers (7). Same interests: Lukas and Tomas (Graz), Anna and Elisabeth (Vienna).
 INSERT INTO users (role, full_name, email, phone, password_hash, consent_at, account_status) VALUES
-                                                                                                 ('volunteer', 'Hanna Leitner',     'hanna.leitner@example.com',     '+43 676 200 0001', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Jonas Bauer',       'jonas.bauer@example.com',       '+43 676 200 0002', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Lukas Steiner',     'lukas.steiner@example.com',     '+43 676 200 0003', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Tomas Kral',        'tomas.kral@example.com',        '+43 676 200 0004', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Lena Gruber',       'lena.gruber@example.com',       '+43 676 200 0005', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Anna Wolf',         'anna.wolf@example.com',         '+43 676 200 0006', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Elisabeth Brunner', 'elisabeth.brunner@example.com', '+43 676 200 0007', 'not-a-real-hash', now(), 'approved');
+                                                                                                 ('volunteer', 'Hanna Leitner',     'hanna.leitner@example.com',     '+43 676 200 0001', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Jonas Bauer',       'jonas.bauer@example.com',       '+43 676 200 0002', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Lukas Steiner',     'lukas.steiner@example.com',     '+43 676 200 0003', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Tomas Kral',        'tomas.kral@example.com',        '+43 676 200 0004', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Lena Gruber',       'lena.gruber@example.com',       '+43 676 200 0005', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Anna Wolf',         'anna.wolf@example.com',         '+43 676 200 0006', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Elisabeth Brunner', 'elisabeth.brunner@example.com', '+43 676 200 0007', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved');
 
 INSERT INTO volunteers (user_id, manager_id, city_id, gender, birth_year, interests, motivation)
 SELECT u.id, m.id, c.id, v.gender, v.birth_year, v.interests, v.motivation
@@ -379,16 +381,16 @@ FROM (VALUES
 
 -- Relatives (10). Where they live is not stored; it is noted in the comments.
 INSERT INTO users (role, full_name, email, phone, password_hash, consent_at, account_status) VALUES
-                                                                                                 ('relative', 'Alexander Gruber', 'alexander.gruber@example.com', '+43 664 300 0001', 'not-a-real-hash', now(), 'approved'),  -- near Vienna, father in Graz
-                                                                                                 ('relative', 'Claudia Schwarz',  'claudia.schwarz@example.com',  '+43 664 300 0002', 'not-a-real-hash', now(), 'approved'),  -- Salzburg, mother in Linz
-                                                                                                 ('relative', 'Stefan Brandl',    'stefan.brandl@example.com',    '+43 664 300 0003', 'not-a-real-hash', now(), 'approved'),  -- Graz, own flat
-                                                                                                 ('relative', 'Peter Weber',      'peter.weber@example.com',      '+43 664 300 0004', 'not-a-real-hash', now(), 'approved'),  -- lives with his wife, Vienna
-                                                                                                 ('relative', 'Eva Novak',        'eva.novak@example.com',        '+43 664 300 0005', 'not-a-real-hash', now(), 'approved'),  -- lives with her father, Vienna
-                                                                                                 ('relative', 'Thomas Hofer',     'thomas.hofer@example.com',     '+43 664 300 0006', 'not-a-real-hash', now(), 'approved'),  -- Innsbruck, mother in Linz
-                                                                                                 ('relative', 'Sophie Mayer',     'sophie.mayer@example.com',     '+43 664 300 0007', 'not-a-real-hash', now(), 'approved'),  -- lives with her grandfather, Vienna
-                                                                                                 ('relative', 'Monika Pichler',   'monika.pichler@example.com',   '+43 664 300 0008', 'not-a-real-hash', now(), 'approved'),  -- lives with her mother, Graz
-                                                                                                 ('relative', 'Renate Huber',     'renate.huber@example.com',     '+43 664 300 0009', 'not-a-real-hash', now(), 'approved'),  -- lives with her husband, Linz
-                                                                                                 ('relative', 'Michael Fuchs',    'michael.fuchs@example.com',    '+43 664 300 0010', 'not-a-real-hash', now(), 'approved');  -- Klagenfurt, mother in Vienna
+                                                                                                 ('relative', 'Alexander Gruber', 'alexander.gruber@example.com', '+43 664 300 0001', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- near Vienna, father in Graz
+                                                                                                 ('relative', 'Claudia Schwarz',  'claudia.schwarz@example.com',  '+43 664 300 0002', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- Salzburg, mother in Linz
+                                                                                                 ('relative', 'Stefan Brandl',    'stefan.brandl@example.com',    '+43 664 300 0003', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- Graz, own flat
+                                                                                                 ('relative', 'Peter Weber',      'peter.weber@example.com',      '+43 664 300 0004', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- lives with his wife, Vienna
+                                                                                                 ('relative', 'Eva Novak',        'eva.novak@example.com',        '+43 664 300 0005', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- lives with her father, Vienna
+                                                                                                 ('relative', 'Thomas Hofer',     'thomas.hofer@example.com',     '+43 664 300 0006', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- Innsbruck, mother in Linz
+                                                                                                 ('relative', 'Sophie Mayer',     'sophie.mayer@example.com',     '+43 664 300 0007', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- lives with her grandfather, Vienna
+                                                                                                 ('relative', 'Monika Pichler',   'monika.pichler@example.com',   '+43 664 300 0008', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- lives with her mother, Graz
+                                                                                                 ('relative', 'Renate Huber',     'renate.huber@example.com',     '+43 664 300 0009', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),  -- lives with her husband, Linz
+                                                                                                 ('relative', 'Michael Fuchs',    'michael.fuchs@example.com',    '+43 664 300 0010', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved');  -- Klagenfurt, mother in Vienna
 
 INSERT INTO relatives (user_id)
 SELECT id FROM users WHERE role = 'relative';
@@ -641,9 +643,9 @@ WHERE status = 'completed';
 --   Sarah Eder (Linz) -> Katrin sees her; David Horvath (Vienna) -> Sabine sees him.
 -- ---------------------------------------------------------------------
 INSERT INTO users (role, full_name, email, phone, password_hash, consent_at, account_status) VALUES
-                                                                                                 ('manager',   'Julia Berger',  'julia.berger@example.com',  '+43 660 100 0003', 'not-a-real-hash', now(), 'pending'),
-                                                                                                 ('volunteer', 'Sarah Eder',    'sarah.eder@example.com',    '+43 676 200 0008', 'not-a-real-hash', now(), 'pending'),
-                                                                                                 ('volunteer', 'David Horvath', 'david.horvath@example.com', '+43 676 200 0009', 'not-a-real-hash', now(), 'pending');
+                                                                                                 ('manager',   'Julia Berger',  'julia.berger@example.com',  '+43 660 100 0003', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'pending'),
+                                                                                                 ('volunteer', 'Sarah Eder',    'sarah.eder@example.com',    '+43 676 200 0008', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'pending'),
+                                                                                                 ('volunteer', 'David Horvath', 'david.horvath@example.com', '+43 676 200 0009', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'pending');
 
 INSERT INTO managers (user_id)
 SELECT id FROM users WHERE email = 'julia.berger@example.com';
@@ -705,12 +707,12 @@ FROM (VALUES
 --           Ilse (woman, over 60, choir and animals: fits Gertrude and Erika)
 -- ---------------------------------------------------------------------
 INSERT INTO users (role, full_name, email, phone, password_hash, consent_at, account_status) VALUES
-                                                                                                 ('volunteer', 'Petra Lang',       'petra.lang@example.com',       '+43 676 200 0010', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Markus Wimmer',    'markus.wimmer@example.com',    '+43 676 200 0011', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Bernhard Koller',  'bernhard.koller@example.com',  '+43 676 200 0012', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Katharina Ortner', 'katharina.ortner@example.com', '+43 676 200 0013', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Gerhard Pfeiffer', 'gerhard.pfeiffer@example.com', '+43 676 200 0014', 'not-a-real-hash', now(), 'approved'),
-                                                                                                 ('volunteer', 'Ilse Schmid',      'ilse.schmid@example.com',      '+43 676 200 0015', 'not-a-real-hash', now(), 'approved');
+                                                                                                 ('volunteer', 'Petra Lang',       'petra.lang@example.com',       '+43 676 200 0010', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Markus Wimmer',    'markus.wimmer@example.com',    '+43 676 200 0011', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Bernhard Koller',  'bernhard.koller@example.com',  '+43 676 200 0012', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Katharina Ortner', 'katharina.ortner@example.com', '+43 676 200 0013', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Gerhard Pfeiffer', 'gerhard.pfeiffer@example.com', '+43 676 200 0014', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved'),
+                                                                                                 ('volunteer', 'Ilse Schmid',      'ilse.schmid@example.com',      '+43 676 200 0015', 'pbkdf2$100000$careconnect-test-seed$269947b535653892290f5f327e6b2e6556aa007a5c2ebe1546e279d833bf023f', now(), 'approved');
 
 INSERT INTO volunteers (user_id, manager_id, city_id, gender, birth_year, interests, motivation)
 SELECT u.id, m.id, c.id, v.gender, v.birth_year, v.interests, v.motivation

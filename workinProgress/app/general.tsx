@@ -11,7 +11,7 @@ import {
   KeyRound,
   Trash2,
 } from "lucide-react";
-import { roles, fullName, upcoming } from "@/lib/model";
+import { roles, fullName, upcoming, isPostgresMember } from "@/lib/model";
 import {
   Area,
   Back,
@@ -26,7 +26,7 @@ import {
   saveFile,
   Heading,
 } from "./ui";
-import { AccountFields } from "./auth";
+import { AccountFields, pickSkills } from "./auth";
 
 export function Privacy() {
   return (
@@ -257,7 +257,8 @@ export function Account() {
         <h2>{roles[me.role]}</h2>
         <Form
           submit={async (b) => {
-            if (await run("settings", b)) notify("Details saved.");
+            if (await run("settings", { ...b, skills: pickSkills(b) }))
+              notify("Details saved.");
           }}
         >
           <AccountFields role={me.role} values={me} />
@@ -266,16 +267,23 @@ export function Account() {
           </div>
         </Form>
       </Card>
-      <Section title="Password and recovery">
+      <Section
+        title={
+          isPostgresMember(me) ? "Password" : "Password and recovery"
+        }
+      >
         <Card>
           <div className="actions">
             <Btn kind="secondary" onClick={() => toggle("password")}>
               <KeyRound />
               Change password
             </Btn>
-            <Btn kind="secondary" onClick={() => toggle("newCode")}>
-              New recovery code
-            </Btn>
+            {/* Recovery codes are not stored in PostgreSQL, so volunteers there do not get one. */}
+            {!isPostgresMember(me) && (
+              <Btn kind="secondary" onClick={() => toggle("newCode")}>
+                New recovery code
+              </Btn>
+            )}
           </div>
           {(mode === "password" || mode === "newCode") && (
             <Form

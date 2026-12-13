@@ -16,7 +16,21 @@ export type Member = Person & {
   phone: string;
   area: string;
   skills: string;
+  // Volunteers stored in PostgreSQL (users, volunteers, volunteer_skills) also have these:
+  city?: string;
+  gender?: Gender;
+  birthYear?: number;
+  /** Names from the skills table, e.g. ["Patience", "Reading aloud"] */
+  skillList?: string[];
+  interests?: string;
+  motivation?: string;
+  /** Hours counted (volunteer_stats.hours_counted) */
+  hours?: number;
 };
+/** Volunteers stored in PostgreSQL have ids like "pg:4" (users.id 4). */
+export const isPostgresMember = (m: Pick<Member, "id">) => m.id.startsWith("pg:");
+export const genders = { female: "Female", male: "Male", other: "Other" };
+export type Gender = keyof typeof genders;
 export const profileFields = {
   about: "About",
   routine: "Daily routine",
@@ -38,6 +52,8 @@ export const statuses = {
   confirmed: "Confirmed",
   cancelled: "Cancelled",
   replacement: "Replacement needed",
+  // PostgreSQL: the relative or manager changed the time and the volunteer lost the slot.
+  rescheduled: "Rescheduled",
   completed: "Completed",
   declined: "Declined",
 };
@@ -49,6 +65,13 @@ export const activities = [
   "Something else",
 ];
 export const impressions = ["Positive", "Mixed", "Challenging"] as const;
+/** visit_reports.duration_result */
+export const durationResults = {
+  as_planned: "As planned",
+  shorter: "Shorter",
+  longer: "Longer",
+};
+export type DurationResult = keyof typeof durationResults;
 export type Visit = {
   id: string;
   recipient: string;
@@ -65,9 +88,14 @@ export type Visit = {
   previous: string[];
   reason: string;
   handover: string;
+  /** The manager's note on a suggestion (visit_suggestions.note) */
+  note?: string;
   report?: {
     impression: string;
-    minutes: number;
+    /** Time spent (older reports kept in D1) */
+    minutes?: number;
+    /** As planned, shorter or longer (reports in PostgreSQL) */
+    duration?: DurationResult;
     notes: string;
     feedback: string;
     submitted: number;
@@ -96,6 +124,8 @@ export type View = {
   guides: Guide[];
   messages: Message[];
   office: Office;
+  /** Choices for the City and Skills fields, from the cities and skills tables */
+  options: { cities: string[]; skills: string[] };
 };
 export const emptyView: View = {
   me: null,
@@ -105,6 +135,7 @@ export const emptyView: View = {
   guides: [],
   messages: [],
   office: { address: "", hours: "", phone: "", email: "" },
+  options: { cities: [], skills: [] },
 };
 export function duration(minutes: number) {
   const h = Math.floor(minutes / 60),
@@ -116,7 +147,11 @@ export function duration(minutes: number) {
 export const isDue = (v: Visit, now = Date.now()) =>
   v.status === "confirmed" && v.start + v.minutes * 60000 <= now;
 export function isOpen(v: Visit) {
-  return v.status === "open" || v.status === "replacement";
+  return (
+    v.status === "open" ||
+    v.status === "replacement" ||
+    v.status === "rescheduled"
+  );
 }
 export function upcoming(v: Visit) {
   return (

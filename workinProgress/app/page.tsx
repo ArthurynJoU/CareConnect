@@ -96,6 +96,7 @@ const privatePages: Record<string, () => React.ReactNode> = {
   visit: VisitDetails,
   report: VisitDetails,
   cancel: VisitDetails,
+  decline: VisitDetails,
   reports: Reports,
   feed: Feed,
   coordination: Coordination,
@@ -208,6 +209,7 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
         guide: "guides",
         report: "schedule",
         cancel: "schedule",
+        decline: "schedule",
         visit: me.role === "manager" ? "coordination" : "schedule",
       } as Record<string, string>
     )[route] || route;

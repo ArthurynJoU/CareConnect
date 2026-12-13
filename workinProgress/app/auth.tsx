@@ -9,12 +9,13 @@ import {
   ChevronRight,
   Copy,
 } from "lucide-react";
-import { roles, type Role, type Member } from "@/lib/model";
+import { genders, roles, type Role, type Member } from "@/lib/model";
 import {
   useCare,
   Field,
   Names,
   Area,
+  Select,
   Link,
   Card,
   Form,
@@ -192,31 +193,111 @@ export function AccountFields({
           hint="At least 8 characters"
         />
       )}
+      {role === "volunteer" ? (
+        <VolunteerFields values={values} />
+      ) : (
+        <div className="pair">
+          <Field
+            label="Phone (optional)"
+            required={false}
+            type="tel"
+            name="phone"
+            defaultValue={values?.phone}
+            autoComplete="tel"
+            maxLength={30}
+          />
+          <Field
+            label="City or area (optional)"
+            required={false}
+            name="area"
+            defaultValue={values?.area}
+            autoComplete="address-level2"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+/** Checked skill boxes are named "skill:<name>"; this turns them into a list of names. */
+export const pickSkills = (b: Values) =>
+  Object.keys(b)
+    .filter((k) => k.startsWith("skill:"))
+    .map((k) => k.slice(6));
+/**
+ * Volunteer details, saved in PostgreSQL: users.phone, volunteers (city_id, gender, birth_year,
+ * interests, motivation) and volunteer_skills. Cities and skills come from their tables.
+ */
+function VolunteerFields({ values }: { values?: Partial<Member> }) {
+  const { view } = useCare();
+  const saved = values as Values | undefined;
+  return (
+    <>
       <div className="pair">
         <Field
-          label="Phone (optional)"
-          required={false}
+          label="Phone"
           type="tel"
           name="phone"
           defaultValue={values?.phone}
           autoComplete="tel"
           maxLength={30}
         />
+        <Select label="City" name="city" defaultValue={values?.city ?? ""}>
+          <option value="" disabled>
+            Choose a city
+          </option>
+          {view.options.cities.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </Select>
+      </div>
+      <div className="pair">
+        <Select label="Gender" name="gender" defaultValue={values?.gender ?? ""}>
+          <option value="" disabled>
+            Choose
+          </option>
+          {Object.entries(genders).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </Select>
         <Field
-          label="City or area (optional)"
-          required={false}
-          name="area"
-          defaultValue={values?.area}
-          autoComplete="address-level2"
+          label="Birth year"
+          type="number"
+          name="birthYear"
+          min={1900}
+          max={new Date().getFullYear()}
+          defaultValue={values?.birthYear}
+          autoComplete="bday-year"
         />
       </div>
-      {role === "volunteer" && (
-        <Area
-          label="Skills and interests (optional)"
-          name="skills"
-          defaultValue={values?.skills}
-        />
-      )}
+      <fieldset className="stack tight">
+        <legend>Skills (optional)</legend>
+        {view.options.skills.map((s) => (
+          <label key={s} className="check">
+            <input
+              type="checkbox"
+              name={"skill:" + s}
+              defaultChecked={
+                saved?.["skill:" + s] === "on" ||
+                !!values?.skillList?.includes(s)
+              }
+            />
+            <span>{s}</span>
+          </label>
+        ))}
+      </fieldset>
+      <Area
+        label="Interests (optional)"
+        name="interests"
+        placeholder="Hobbies and topics you like to talk about"
+        defaultValue={values?.interests}
+      />
+      <Area
+        label="Why do you want to help? (optional)"
+        name="motivation"
+        defaultValue={values?.motivation}
+      />
     </>
   );
 }
@@ -234,6 +315,7 @@ export function Register() {
     if (
       await run("register", {
         ...data,
+        skills: pickSkills(data),
         role,
         agree: data.agree === "on",
         person,

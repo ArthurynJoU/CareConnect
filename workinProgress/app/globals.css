@@ -578,6 +578,9 @@ select + svg {
   grid-template-columns: 1.65fr 1fr auto;
   align-items: end;
 }
+.filters.wide {
+  grid-template-columns: 1.65fr 1fr 1fr 1fr auto;
+}
 fieldset {
   border: 0;
   min-width: 0;
@@ -945,6 +948,7 @@ details .link {
 }
 .pending,
 .replacement,
+.rescheduled,
 .due {
   color: var(--amber);
   background: var(--yellow);
@@ -1036,7 +1040,8 @@ details .link {
   .week {
     gap: 4px;
   }
-  .filters {
+  .filters,
+  .filters.wide {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -1294,6 +1299,7 @@ details .link {
     font-size: 0.9375rem;
   }
   .filters,
+  .filters.wide,
   .pair {
     grid-template-columns: 1fr;
   }

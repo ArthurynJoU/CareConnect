@@ -12,12 +12,13 @@ import {
 } from "./model";
 
 type Account = Member & { hash: string; salt: string; recovery: string };
-export type Records = Omit<View, "me" | "members"> & {
+// `options` (city and skill lists) come from PostgreSQL, so they are not stored in D1.
+export type Records = Omit<View, "me" | "members" | "options"> & {
   accounts: Account[];
   sessions: { user: string; hash: string; expires: number }[];
 };
 export function initial(): Records {
-  const { me, members, ...values } = structuredClone(emptyView);
+  const { me, members, options, ...values } = structuredClone(emptyView);
   return {
     ...values,
     accounts: [],
@@ -34,7 +35,7 @@ const hex = (input: ArrayBuffer) =>
 export async function digest(value: string) {
   return hex(await crypto.subtle.digest("SHA-256", encode(value)));
 }
-async function passwordHash(secret: string, salt: string) {
+export async function passwordHash(secret: string, salt: string) {
   const key = await crypto.subtle.importKey(
     "raw",
     encode(secret),
@@ -195,6 +196,7 @@ export function visible(d: Records, a?: Account): View {
     guides: d.guides,
     messages: manager ? d.messages : [],
     office: d.office,
+    options: structuredClone(emptyView.options),
   };
 }
 type Result = {

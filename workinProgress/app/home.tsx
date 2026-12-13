@@ -139,11 +139,16 @@ export function Dashboard() {
               ["Completed visits", done.length],
               [
                 "Hours counted",
-                Number(
-                  (
-                    done.reduce((sum, v) => sum + v.report!.minutes, 0) / 60
-                  ).toFixed(2),
-                ),
+                // PostgreSQL volunteers: volunteer_stats.hours_counted
+                me.hours ??
+                  Number(
+                    (
+                      done.reduce(
+                        (sum, v) => sum + (v.report!.minutes ?? v.minutes),
+                        0,
+                      ) / 60
+                    ).toFixed(2),
+                  ),
               ],
             ]}
           />
