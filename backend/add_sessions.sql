@@ -1,6 +1,6 @@
 -- Adds the sessions table to an existing CareConnect database (no need to recreate it).
 -- Same lines as section 18 in careconnect_schema.sql. Safe to run twice.
--- Run:  docker exec -i careconnect-db psql -U careconnect -d careconnect < backend/add_sessions.sql
+-- Run in backend/:  docker exec -i careconnect-db psql -U careconnect -d careconnect < add_sessions.sql
 CREATE TABLE IF NOT EXISTS sessions (
                           token_hash TEXT        PRIMARY KEY,
                           user_id    BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -207,7 +207,7 @@ CREATE TABLE visit_request_skills (
                                       PRIMARY KEY (visit_request_id, skill_id)
 );
 
--- 14. Visit reports (fields as on the frontend page volunteer/visits/[id]/report)
+-- 14. Visit reports (fields as on the report form of the web app)
 --     One report per visit. The author is the visit's volunteer (visit_requests.volunteer_id),
 --     so when a volunteer deletes the account the report stays, without the name.
 CREATE TABLE visit_reports (
@@ -242,7 +242,7 @@ CREATE TABLE visit_suggestions (
 
 -- 16. Volunteer statistics and badge data
 --     A view, not a table: calculated from visit_requests every time it is read.
---     The frontend turns these numbers into badges:
+--     The web app turns these numbers into badges:
 --       "First visit"   -> first_visit_at is not empty
 --       "10 visits"     -> completed_visits of 10
 --       "1 year with"   -> joined_at
@@ -266,7 +266,7 @@ FROM volunteers v
 GROUP BY v.user_id, u.created_at;
 
 -- 17. Guidelines page (managers edit the texts in the app)
---     The red "In an emergency" box is not here: it stays in the frontend.
+--     The red "In an emergency" box is not here: it stays in the web app.
 CREATE TABLE guidelines (
                             id         SERIAL PRIMARY KEY,
                             title      TEXT NOT NULL,
