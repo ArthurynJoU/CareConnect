@@ -153,10 +153,11 @@ def recommend(conn, model, visit_request_id):
             "user_id": user_id,
             "full_name": full_name,
             "score": score,
-            "familiarity": familiarity,
-            "shared_interests": shared_interests,
-            "fit_for_task": fit_for_task,
-            "skill_match": skill_match,
+            # Rounded for output only; the score above uses the exact values
+            "familiarity": round(familiarity, 3),
+            "shared_interests": round(shared_interests, 3),
+            "fit_for_task": round(fit_for_task, 3),
+            "skill_match": round(skill_match, 3),
             "cos_interests": cos_interests,
             "cos_help": cos_help,
         })
