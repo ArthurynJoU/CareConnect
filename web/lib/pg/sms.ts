@@ -1,4 +1,4 @@
-// SMS when a volunteer accepts a visit. Ported from Mykhailo's SvelteKit code (src/lib/server/sms.ts
+// SMS when a visit is accepted, rescheduled or cancelled. Ported from Mykhailo's SvelteKit code (src/lib/server/sms.ts
 // on the branch archive/sveltekit-frontend).
 // It goes through an Android phone running "SMS Gateway for Android" (capcom6, sms-gate.app) in
 // Local Server mode, so the app server and the phone must be on the same network (demo only).
@@ -46,9 +46,31 @@ const vienna = new Intl.DateTimeFormat("en-GB", {
   hour12: false,
 });
 
-/** "CareConnect: Jonas Bauer accepted 'Read the paper' on Sat 19 Dec, 10:00." (Vienna time) */
-export function acceptedText(volunteer: string, title: string, start: Date) {
+/** "Sat 19 Dec, 10:00" in Vienna time. */
+function when(start: Date) {
   const parts = Object.fromEntries(vienna.formatToParts(start).map((p) => [p.type, p.value]));
-  const when = `${parts.weekday} ${parts.day} ${parts.month}, ${parts.hour}:${parts.minute}`;
-  return `CareConnect: ${volunteer} accepted '${title}' on ${when}.`;
+  return `${parts.weekday} ${parts.day} ${parts.month}, ${parts.hour}:${parts.minute}`;
+}
+
+// Every text starts with who it is meant for. In the demo all SMS go to SMS_TO, so the
+// first words show the real recipient.
+
+/** For the relative: "For Claudia Schwarz: Jonas Bauer accepted 'Read the paper' on Sat 19 Dec, 10:00." */
+export function acceptedText(relative: string, volunteer: string, title: string, start: Date) {
+  return `For ${relative}: ${volunteer} accepted '${title}' on ${when(start)}.`;
+}
+
+/** For the volunteer who lost the slot because the family changed the time. */
+export function rescheduledText(volunteer: string, title: string, start: Date) {
+  return `For ${volunteer}: the time of '${title}' changed to ${when(start)}. It is no longer your visit; you can accept it again in CareConnect.`;
+}
+
+/** For the confirmed volunteer when the family cancels. */
+export function cancelledByFamilyText(volunteer: string, title: string, start: Date) {
+  return `For ${volunteer}: '${title}' on ${when(start)} was cancelled by the family.`;
+}
+
+/** For the relative when the confirmed volunteer cancels (declines after accepting). */
+export function volunteerCannotComeText(relative: string, volunteer: string, title: string, start: Date) {
+  return `For ${relative}: ${volunteer} cannot come to '${title}' on ${when(start)}. The visit is open again for other volunteers.`;
 }

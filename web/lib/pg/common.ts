@@ -82,8 +82,10 @@ export async function loginPostgres(
 ): Promise<{ id: number; role: PgRole } | undefined> {
   const address = email.safeParse(emailInput);
   if (!address.success) return undefined;
-  const [user] = await sql<{ id: number; role: PgRole; password_hash: string }[]>`
-    SELECT u.id::int AS id, u.role, u.password_hash
+  const [user] = await sql<
+    { id: number; role: PgRole; password_hash: string; account_status: string }[]
+  >`
+    SELECT u.id::int AS id, u.role, u.password_hash, u.account_status
     FROM users u
     LEFT JOIN volunteers v ON v.user_id = u.id
     LEFT JOIN relatives r ON r.user_id = u.id
@@ -95,10 +97,37 @@ export async function loginPostgres(
   if (!user) return undefined;
   const ok = await verifyPassword(user.password_hash, z.string().max(128).parse(passwordInput));
   if (!ok) throw new Validation("Email or password is incorrect.");
+  // Volunteers and managers can only sign in after a manager approved them (relatives are
+  // approved automatically). The message comes after the password check, so it does not tell
+  // strangers which emails have an account.
+  if (user.account_status === "pending") throw new Validation(PENDING_MESSAGE);
+  if (user.account_status !== "approved")
+    throw new Validation(
+      "Your account was not approved. If you think this is a mistake, please contact us.",
+    );
   return { id: user.id, role: user.role };
 }
 
+export const PENDING_MESSAGE =
+  "Your account is waiting for a manager’s approval. You can sign in once it is approved.";
+
 /** The role of a signed-in PostgreSQL user, or undefined if the row is gone. */
+/**
+ * The relative an SMS about a visit is for: the one who created the request ("Your contact"),
+ * or, if that account is gone, the first linked relative by name.
+ */
+export async function familyContact(sql: Sql, requestId: number): Promise<string | undefined> {
+  const [row] = await sql<{ full_name: string }[]>`
+    SELECT u.full_name
+    FROM visit_requests r
+    JOIN care_recipient_relatives crr ON crr.care_recipient_id = r.care_recipient_id
+    JOIN users u ON u.id = crr.relative_id
+    WHERE r.id = ${requestId}
+    ORDER BY (u.id = r.created_by) DESC, u.full_name
+    LIMIT 1`;
+  return row?.full_name;
+}
+
 export async function roleOf(sql: Sql, userId: number) {
   const [user] = await sql<{ role: string }[]>`SELECT role FROM users WHERE id = ${userId}`;
   return user?.role;

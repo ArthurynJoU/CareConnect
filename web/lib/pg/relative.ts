@@ -14,6 +14,7 @@ import {
   type Visit,
 } from "../model";
 import { makePasswordHash, verifyPassword } from "./password";
+import { cancelledByFamilyText, rescheduledText } from "./sms";
 import {
   accountDetails,
   birthYear,
@@ -74,6 +75,13 @@ const requestDetails = z.object({
   start: z.number({ invalid_type_error: "Choose a date and time." }).int().positive(),
   minutes: z.number().int().min(1, "Enter a duration.").max(1440),
   address: short, // meeting_address: the full address
+});
+
+/** Reschedule: only the time changes (date + start time together, and the duration). */
+const newTime = z.object({
+  id: visitId,
+  start: z.number({ invalid_type_error: "Choose a date and time." }).int().positive(),
+  minutes: z.number().int().min(1, "Enter a duration.").max(1440),
 });
 
 // ---------- sign-up ----------
@@ -271,6 +279,8 @@ export async function relativeAction(
       return publishRequest(sql, userId, requestDetails.parse(b));
     case "cancel":
       return cancelRequest(sql, userId, visitId.parse(b.id));
+    case "reschedule":
+      return rescheduleRequest(sql, userId, newTime.parse(b));
     case "feedback":
       throw new Validation("Reports can only be read.");
     case "newCode":
@@ -385,13 +395,69 @@ export const sameDayError = (name: string, title: string) =>
     `${name} already has a visit on this day (“${title}”). Only one visit per day is possible, please choose another date.`,
   );
 
-/** A relative cancels one of their own future requests: status 'cancelled'. */
-async function cancelRequest(sql: Sql, userId: number, id: number) {
-  const done = await sql`
-    UPDATE visit_requests SET status = 'cancelled'
-    WHERE id = ${id} AND status IN ${sql(ACTIVE)} AND starts_at > now()
-      AND care_recipient_id IN (SELECT care_recipient_id FROM care_recipient_relatives
-                                WHERE relative_id = ${userId})
-    RETURNING id`;
-  if (!done.length) throw new Validation("This visit can no longer be cancelled.");
+/**
+ * A relative cancels one of their own future requests: status 'cancelled'.
+ * If a volunteer had confirmed, that volunteer gets an SMS (sent by the route after the commit).
+ */
+async function cancelRequest(sql: Sql, userId: number, id: number): Promise<ActionResult | void> {
+  const [done] = await sql<{ title: string; starts_at: Date; volunteer: string | null }[]>`
+    UPDATE visit_requests r SET status = 'cancelled'
+    FROM visit_requests old LEFT JOIN users v ON v.id = old.volunteer_id AND old.status = 'confirmed'
+    WHERE r.id = ${id} AND old.id = r.id AND r.status IN ${sql(ACTIVE)} AND r.starts_at > now()
+      AND r.care_recipient_id IN (SELECT care_recipient_id FROM care_recipient_relatives
+                                  WHERE relative_id = ${userId})
+    RETURNING r.title, r.starts_at, v.full_name AS volunteer`;
+  if (!done) throw new Validation("This visit can no longer be cancelled.");
+  if (done.volunteer) return { sms: cancelledByFamilyText(done.volunteer, done.title, done.starts_at) };
+}
+
+/**
+ * A relative changes the time of a future visit (pending_approval, open, confirmed or rescheduled).
+ *  - The one-visit-per-day rule for the person applies to the new date (this visit not counted).
+ *  - Confirmed: the volunteer loses the slot. status 'rescheduled', previous_volunteer_id = that
+ *    volunteer, volunteer_id = NULL; they get an SMS and can accept it again (acceptVisit).
+ *  - Other statuses keep their status; only the time changes.
+ *  - visit_suggestions and visit_declines are kept (decided): the suggestion and its note stay
+ *    valid for the same request, and the volunteer sees the new time.
+ */
+async function rescheduleRequest(
+  sql: Sql,
+  userId: number,
+  t: z.infer<typeof newTime>,
+): Promise<ActionResult | void> {
+  const [old] = await sql<
+    { status: string; starts_at: Date; duration_minutes: number; care_recipient_id: number }[]
+  >`
+    SELECT r.status, r.starts_at, r.duration_minutes, r.care_recipient_id
+    FROM visit_requests r
+    JOIN care_recipient_relatives crr ON crr.care_recipient_id = r.care_recipient_id
+    WHERE r.id = ${t.id} AND crr.relative_id = ${userId}
+    FOR UPDATE OF r`;
+  if (!old || !ACTIVE.includes(old.status) || old.starts_at.getTime() <= Date.now())
+    throw new Validation("The time of this visit can no longer be changed.");
+  if (t.start <= Date.now()) throw new Validation("Choose a date and time in the future.");
+  if (old.starts_at.getTime() === t.start && old.duration_minutes === t.minutes)
+    throw new Validation("The time is the same as before.");
+  const start = new Date(t.start);
+  const [sameDay] = await sql<{ title: string; full_name: string }[]>`
+    SELECT vr.title, cr.full_name
+    FROM visit_requests vr JOIN care_recipients cr ON cr.id = vr.care_recipient_id
+    WHERE vr.care_recipient_id = ${old.care_recipient_id} AND vr.id <> ${t.id}
+      AND vr.status IN ${sql(ACTIVE)}
+      AND (vr.starts_at AT TIME ZONE 'Europe/Vienna')::date
+        = (${start}::timestamptz AT TIME ZONE 'Europe/Vienna')::date`;
+  if (sameDay) throw sameDayError(sameDay.full_name, sameDay.title);
+
+  const [saved] = await sql<{ title: string; lost: string | null }[]>`
+    UPDATE visit_requests r
+    SET starts_at = ${start},
+        duration_minutes = ${t.minutes},
+        status = CASE WHEN old.status = 'confirmed' THEN 'rescheduled' ELSE old.status END,
+        previous_volunteer_id = CASE WHEN old.status = 'confirmed' THEN old.volunteer_id
+                                     ELSE old.previous_volunteer_id END,
+        volunteer_id = CASE WHEN old.status = 'confirmed' THEN NULL ELSE old.volunteer_id END
+    FROM visit_requests old LEFT JOIN users v ON v.id = old.volunteer_id AND old.status = 'confirmed'
+    WHERE r.id = ${t.id} AND old.id = r.id
+    RETURNING r.title, v.full_name AS lost`;
+  if (saved.lost) return { sms: rescheduledText(saved.lost, saved.title, start) };
 }

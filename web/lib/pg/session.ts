@@ -6,12 +6,13 @@ import { digest } from "./password";
 
 export const SESSION_DAYS = 7;
 
-/** The user id of a valid (not expired) session, or undefined. */
+/** The user id of a valid (not expired) session of an approved account, or undefined. */
 export async function sessionUser(sql: Sql, token: string): Promise<number | undefined> {
   if (!token) return undefined;
   const [row] = await sql<{ user_id: number }[]>`
-    SELECT user_id::int AS user_id FROM sessions
-    WHERE token_hash = ${await digest(token)} AND expires_at > now()`;
+    SELECT s.user_id::int AS user_id FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ${await digest(token)} AND s.expires_at > now()
+      AND u.account_status = 'approved'`; // pending or declined accounts are signed out
   return row?.user_id;
 }
 

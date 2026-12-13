@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Sparkles, Users } from "lucide-react";
+import {
+  CheckCircle2, Sparkles, Users } from "lucide-react";
 import {
   fullName,
   genders,
@@ -142,43 +143,23 @@ export function Coordination() {
   );
 }
 
-/** 0..1 -> a word a manager understands, with the percent. */
-function level(x: number) {
-  const word =
-    x >= 0.67 ? "strong" : x >= 0.34 ? "some" : x > 0 ? "little" : "none";
-  return `${word} (${Math.round(x * 100)}%)`;
-}
-
-/** Why the recommender suggests this volunteer, in plain words. */
-function Reasons({
-  r,
-  v,
-  person,
-}: {
-  r: Recommendation;
-  v: Visit;
-  person: string;
-}) {
+/**
+ * One short line in plain words about what matched, from the recommender's four factors
+ * (each 0..1). For example: "Shared interests, has the wanted skill".
+ */
+export function matchLine(r: Recommendation, v: Visit, person: string) {
+  const parts: string[] = [];
+  if (r.familiarity) parts.push(`has visited ${person} before`);
+  if (r.sharedInterests >= 0.34) parts.push("shared interests");
+  if (r.fitForTask >= 0.34) parts.push("fits this visit");
   const wanted = v.skills ? v.skills.split(", ").length : 0;
-  return (
-    <span className="muted fine stack tight">
-      <span>
-        {r.familiarity
-          ? `Has visited ${person} before`
-          : `Has not visited ${person} yet`}
-      </span>
-      <span>Shared interests: {level(r.sharedInterests)}</span>
-      <span>
-        Fit for this visit: {level(r.fitForTask)} — skills and motivation
-        compared with the profile and the request
-      </span>
-      <span>
-        {wanted
-          ? `Has ${Math.round(r.skillMatch * wanted)} of ${wanted} wanted skills`
-          : "No skills requested"}
-      </span>
-    </span>
-  );
+  const has = Math.round(r.skillMatch * wanted);
+  if (wanted && has === wanted)
+    parts.push(wanted === 1 ? "has the wanted skill" : "has the wanted skills");
+  else if (has) parts.push(`has ${has} of ${wanted} wanted skills`);
+  if (!parts.length) return "Free on that day, few matches";
+  const line = parts.join(", ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 export function Suggest() {
@@ -250,21 +231,32 @@ export function Suggest() {
             }}
           >
             <p className="muted fine">
-              Ranked by the recommender: visits with this person before (20%),
-              shared interests (30%), fit for this visit (30%) and wanted
-              skills (20%).
+              {result.status === "fallback"
+                ? "Recommendations are unavailable, showing all available volunteers."
+                : "Best match first. The percentage combines visits with this person before, shared interests, fit for this visit and wanted skills."}
             </p>
             {result.items.map((r) => (
               <label className="option" key={r.volunteer}>
                 <div className="grow stack tight">
                   <span className="spread">
-                    <strong>{r.name}</strong>
-                    <strong>Match {Math.round(r.score * 100)}%</strong>
+                    <Link to={"volunteer/" + userKey(r.volunteer)}>
+                      <strong>{r.name}</strong>
+                    </Link>
+                    {"score" in r && (
+                      <strong>{Math.round(r.score * 100)}%</strong>
+                    )}
                   </span>
-                  <Reasons r={r} v={v} person={p ? p.first : "this person"} />
+                  {"score" in r && (
+                    <span className="muted fine">
+                      {matchLine(r, v, p ? p.first : "this person")}
+                    </span>
+                  )}
                 </div>
                 {v.offers.includes(r.volunteer) ? (
-                  <span>Sent</span>
+                  <span className="status confirmed">
+                    <CheckCircle2 size={16} aria-hidden />
+                    Sent
+                  </span>
                 ) : (
                   <input
                     type="checkbox"
@@ -282,7 +274,7 @@ export function Suggest() {
             ))}
             <Area
               name="note"
-              label="Note for the volunteer (optional)"
+              label="Note for the volunteer"
               placeholder="For example: You already know Maria, she would be happy to see you."
             />
             <p className="muted">
@@ -297,6 +289,36 @@ export function Suggest() {
         )}
       </Section>
     </>
+  );
+}
+
+/** "pg:4" -> "4" for the URL volunteer/4. */
+const userKey = (memberKey: string) => memberKey.replace(/^pg:/, "");
+
+/** Read-only volunteer profile for managers (volunteers in their own cities). */
+export function VolunteerProfile() {
+  const { me, view, keyId } = useCare();
+  const v = view.members.find(
+    (m) => m.role === "volunteer" && m.id === "pg:" + keyId,
+  );
+  if (me.role !== "manager" || !v || !me.cities?.includes(v.city ?? ""))
+    return <Missing />;
+  return (
+    <div className="stack narrow">
+      <Back to="coordination">Coordination</Back>
+      <h1>{fullName(v)}</h1>
+      <Card>
+        <div className="details">
+          <Detail title="City">{v.city}</Detail>
+          <Detail title="Skills">{v.skillList?.join(", ") || "None given"}</Detail>
+          <Detail title="Interests">{v.interests || "None given"}</Detail>
+          <Detail title="Why they want to help">
+            {v.motivation || "None given"}
+          </Detail>
+          <Detail title="Completed visits">{String(v.completedVisits ?? 0)}</Detail>
+        </div>
+      </Card>
+    </div>
   );
 }
 

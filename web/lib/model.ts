@@ -24,6 +24,8 @@ export type Member = Person & {
   skillList?: string[];
   interests?: string;
   motivation?: string;
+  /** Completed visits (volunteer_stats.completed_visits), for the manager's volunteer profile */
+  completedVisits?: number;
   /** Hours counted (volunteer_stats.hours_counted) */
   hours?: number;
   // Managers stored in PostgreSQL (managers, manager_cities) also have these:
@@ -160,10 +162,12 @@ export type Recommendation = {
   fitForTask: number;
   skillMatch: number;
 };
-/** The three answers the Suggest screen can get. */
+/** The answers the Suggest screen can get. */
 export type Recommendations =
   | { status: "ok"; items: Recommendation[] }
   | { status: "message"; message: string } // e.g. 409: the request is not open
+  // The recommender is down: every available volunteer, by name (made in SQL by the app)
+  | { status: "fallback"; items: { volunteer: string; name: string }[] }
   | { status: "unavailable" };
 export type View = {
   me: Member | null;

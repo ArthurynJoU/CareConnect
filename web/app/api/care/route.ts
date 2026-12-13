@@ -149,6 +149,9 @@ async function handle(req: Request) {
     if (newUser) {
       const userId = newUser;
       if (runEmbed) await embed();
+      // Volunteers and managers wait for a manager's approval: no session, a thank-you page.
+      if (action === "register" && body.role !== "family")
+        return response({ view: await signedOutView(), target: "thanks" });
       const session = await withSql((sql) => startSession(sql, userId, token));
       return withCookie(response({ view: await pgView(userId) }), session);
     }

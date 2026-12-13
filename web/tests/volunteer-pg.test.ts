@@ -104,6 +104,9 @@ describe("volunteers in PostgreSQL", { skip: !db && "DATABASE_URL is not set" },
       assert.deepEqual(view.options.cities, ["Graz", "Linz", "Vienna"]);
 
       await assert.rejects(registerVolunteer(sql, signUp), /already registered/);
+      // A new volunteer waits for a manager's approval and cannot sign in yet
+      await assert.rejects(loginPostgres(sql, "TEST.volunteer@example.com", "careconnect123"), /waiting for a manager/);
+      await sql`UPDATE users SET account_status = 'approved' WHERE id = ${id}`;
       assert.equal((await loginPostgres(sql, "TEST.volunteer@example.com", "careconnect123"))?.id, id);
       await assert.rejects(loginPostgres(sql, signUp.email, "wrong-password"), Validation);
       assert.equal((await loginPostgres(sql, "nobody@example.com", "careconnect123"))?.id, undefined);

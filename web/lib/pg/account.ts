@@ -46,7 +46,9 @@ export async function deleteAccount(sql: Sql, userId: number, body: Record<strin
  * accounts at the same moment cannot both pass these checks.
  */
 async function checkManagerCanLeave(sql: Sql, userId: number) {
-  await sql`SELECT user_id FROM managers FOR UPDATE`;
+  // NO KEY UPDATE: two deletions wait for each other, but normal foreign-key checks
+  // (e.g. a volunteer getting a manager) are not blocked.
+  await sql`SELECT user_id FROM managers FOR NO KEY UPDATE`;
 
   const [orphan] = await sql<{ name: string }[]>`
     SELECT c.name FROM manager_cities mine JOIN cities c ON c.id = mine.city_id
