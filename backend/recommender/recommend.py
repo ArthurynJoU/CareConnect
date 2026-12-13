@@ -9,6 +9,8 @@ otherwise all similarity factors are 0.
 API use:
     from recommend import recommend
     rows = recommend(conn, model, visit_request_id)
+recommend() raises ValueError if the request does not exist and
+RequestNotFreeError if its status is not in FREE_STATUSES.
 """
 
 import sys
@@ -35,6 +37,22 @@ AGE_UNDER_30 = 30  # age < 30          -> 'under_30'
 AGE_OVER_60 = 60   # age 30..60        -> '30_to_60', age > 60 -> 'over_60'
 
 TIMEZONE = "Europe/Vienna"
+
+# --- Only requests that still need a volunteer get recommendations ---
+FREE_STATUSES = ("open", "rescheduled")
+
+
+class RequestNotFreeError(Exception):
+    """The request exists, but its status does not allow recommendations.
+
+    Not a ValueError on purpose: an API can tell "not found" and "not free" apart.
+    """
+
+    def __init__(self, request_id, status):
+        self.request_id = request_id
+        self.status = status
+        super().__init__(f"Request {request_id} is {status}. Recommendations are only "
+                         f"made for {' or '.join(FREE_STATUSES)} requests.")
 
 # The request and its care recipient. triggers is never selected.
 REQUEST_SQL = """
@@ -102,6 +120,8 @@ def load_request(conn, visit_request_id):
 def recommend(conn, model, visit_request_id):
     """Volunteers who pass all filters, sorted by score (highest first)."""
     req = load_request(conn, visit_request_id)
+    if req["status"] not in FREE_STATUSES:
+        raise RequestNotFreeError(visit_request_id, req["status"])
 
     fit_text = build_text(req["about"], req["what_helps"], req["must_know"],
                           req["title"], req["description"])
@@ -163,7 +183,7 @@ def main():
         try:
             req = load_request(conn, request_id)
             rows = recommend(conn, model, request_id)
-        except ValueError as err:
+        except (ValueError, RequestNotFreeError) as err:
             print(err, file=sys.stderr)
             sys.exit(1)
 

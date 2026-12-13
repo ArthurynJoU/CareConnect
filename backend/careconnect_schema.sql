@@ -697,3 +697,53 @@ FROM (VALUES
          JOIN users          m   ON m.email   = v.manager_email
          JOIN users          vol ON vol.email = v.volunteer_email
          JOIN visit_requests r   ON r.title   = v.title;
+-- ---------------------------------------------------------------------
+-- More volunteers: 2 per city, so recommendations show more than one or two names
+--   Linz:   Petra (woman, 30-60), Markus (man, 30-60, sport: fits Walter)
+--   Graz:   Bernhard (man, over 60, trains: fits Herbert), Katharina (woman, baking: fits Ingrid)
+--   Vienna: Gerhard (man, over 60, music and Rapid Wien: fits Rudolf and Franz),
+--           Ilse (woman, over 60, choir and animals: fits Gertrude and Erika)
+-- ---------------------------------------------------------------------
+INSERT INTO users (role, full_name, email, phone, password_hash, consent_at, account_status) VALUES
+                                                                                                 ('volunteer', 'Petra Lang',       'petra.lang@example.com',       '+43 676 200 0010', 'not-a-real-hash', now(), 'approved'),
+                                                                                                 ('volunteer', 'Markus Wimmer',    'markus.wimmer@example.com',    '+43 676 200 0011', 'not-a-real-hash', now(), 'approved'),
+                                                                                                 ('volunteer', 'Bernhard Koller',  'bernhard.koller@example.com',  '+43 676 200 0012', 'not-a-real-hash', now(), 'approved'),
+                                                                                                 ('volunteer', 'Katharina Ortner', 'katharina.ortner@example.com', '+43 676 200 0013', 'not-a-real-hash', now(), 'approved'),
+                                                                                                 ('volunteer', 'Gerhard Pfeiffer', 'gerhard.pfeiffer@example.com', '+43 676 200 0014', 'not-a-real-hash', now(), 'approved'),
+                                                                                                 ('volunteer', 'Ilse Schmid',      'ilse.schmid@example.com',      '+43 676 200 0015', 'not-a-real-hash', now(), 'approved');
+
+INSERT INTO volunteers (user_id, manager_id, city_id, gender, birth_year, interests, motivation)
+SELECT u.id, m.id, c.id, v.gender, v.birth_year, v.interests, v.motivation
+FROM (VALUES
+          ('petra.lang@example.com',       'katrin.lehner@example.com',    'Linz',   'female', 1978,
+           'dancing, coffee houses, crosswords',
+           'I work part-time and want to spend my free mornings with older people.'),
+          ('markus.wimmer@example.com',    'katrin.lehner@example.com',    'Linz',   'male',   1984,
+           'skiing, hiking, football', NULL),
+          ('bernhard.koller@example.com',  'katrin.lehner@example.com',    'Graz',   'male',   1955,
+           'trains, card games, woodwork',
+           'I am a retired railway worker and like to keep busy.'),
+          ('katharina.ortner@example.com', 'katrin.lehner@example.com',    'Graz',   'female', 1999,
+           'baking, gardening, radio plays', NULL),
+          ('gerhard.pfeiffer@example.com', 'sabine.mayrhofer@example.com', 'Vienna', 'male',   1958,
+           'opera, football, Rapid Wien',
+           'I sang in a choir for thirty years and love sharing music.'),
+          ('ilse.schmid@example.com',      'sabine.mayrhofer@example.com', 'Vienna', 'female', 1957,
+           'old films, animals, choir singing', NULL)
+     ) AS v(email, manager_email, city, gender, birth_year, interests, motivation)
+         JOIN users  u ON u.email = v.email
+         JOIN users  m ON m.email = v.manager_email
+         JOIN cities c ON c.name  = v.city;
+
+INSERT INTO volunteer_skills (volunteer_id, skill_id)
+SELECT u.id, s.id
+FROM (VALUES
+          ('petra.lang@example.com', 'Reading aloud'), ('petra.lang@example.com', 'Cooking'),
+          ('markus.wimmer@example.com', 'Sports'), ('markus.wimmer@example.com', 'Cleaning'),
+          ('bernhard.koller@example.com', 'Cleaning'), ('bernhard.koller@example.com', 'Patience'),
+          ('katharina.ortner@example.com', 'Cooking'), ('katharina.ortner@example.com', 'Cleaning'),
+          ('gerhard.pfeiffer@example.com', 'Music'), ('gerhard.pfeiffer@example.com', 'Guitar'), ('gerhard.pfeiffer@example.com', 'Patience'),
+          ('ilse.schmid@example.com', 'Singing'), ('ilse.schmid@example.com', 'Patience'), ('ilse.schmid@example.com', 'Cleaning')
+     ) AS v(email, skill)
+         JOIN users  u ON u.email = v.email
+         JOIN skills s ON s.name  = v.skill;
