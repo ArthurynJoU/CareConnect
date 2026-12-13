@@ -1,4 +1,4 @@
-"""Tests for recommend.py.
+"""Tests for recommend.py and api.py.
 
 Need the Docker database with the seed data (backend/careconnect_schema.sql)
 and embed.py already run. Run from backend/recommender:
@@ -7,8 +7,10 @@ and embed.py already run. Run from backend/recommender:
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict
 
+from api import app
 from embed import DATABASE_URL, connect, load_model
 from recommend import FREE_STATUSES, RequestNotFreeError, recommend
 
@@ -131,3 +133,38 @@ def test_scores_valid_for_all_free_requests(conn, model):
         assert all(0 <= s <= 1 for s in scores), f"{where}: score outside 0..1: {scores}"
         assert scores == sorted(scores, reverse=True), f"{where}: not sorted: {scores}"
         assert [r["rank"] for r in rows] == list(range(1, len(rows) + 1)), f"{where}: bad ranks"
+
+
+# --- API (api.py) ---
+
+@pytest.fixture(scope="session")
+def api(conn):
+    # Depends on conn: a stopped database fails with the same clear message.
+    # `with` runs the app's lifespan, which loads the model.
+    with TestClient(app) as client:
+        yield client
+
+
+def test_api_kitchen_200(conn, api):
+    res = api.get(f"/recommendations/{request_id(conn, 'Clean the kitchen')}")
+    assert res.status_code == 200
+    body = res.json()
+    assert body[0]["volunteer_id"] == volunteer_id(conn, "bernhard.koller@example.com")
+    assert [item["rank"] for item in body] == list(range(1, len(body) + 1))
+    for item in body:
+        assert set(item) == {"rank", "volunteer_id", "full_name", "score", "factors"}
+        assert set(item["factors"]) == {"familiarity", "shared_interests",
+                                        "fit_for_task", "skill_match"}
+
+
+def test_api_missing_404(conn, api):
+    unknown = conn.execute("SELECT coalesce(max(id), 0) + 1 FROM visit_requests").fetchone()[0]
+    res = api.get(f"/recommendations/{unknown}")
+    assert res.status_code == 404
+    assert "not found" in res.json()["detail"]
+
+
+def test_api_cancelled_409(conn, api):
+    res = api.get(f"/recommendations/{request_id(conn, 'Walk by the Mur')}")
+    assert res.status_code == 409
+    assert "cancelled" in res.json()["detail"]

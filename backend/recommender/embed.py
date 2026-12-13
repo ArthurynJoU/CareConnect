@@ -94,17 +94,25 @@ def load_model():
     return SentenceTransformer(MODEL_NAME, trust_remote_code=True)
 
 
+def fill_missing(conn, model):
+    """Fill every empty embedding column. Returns {"table.column": (updated, skipped)}.
+
+    Does not commit: the caller's transaction decides (psycopg's `with connect()` commits on exit).
+    """
+    return {
+        f"{table}.{column}": fill_column(conn, model, table, key, column, sql)
+        for table, key, column, sql in JOBS
+    }
+
+
 def main():
     model = load_model()
 
     # One transaction: if anything fails, nothing is written
     with connect() as conn:
-        results = [
-            (f"{table}.{column}", fill_column(conn, model, table, key, column, sql))
-            for table, key, column, sql in JOBS
-        ]
+        results = fill_missing(conn, model)
 
-    for name, (updated, skipped) in results:
+    for name, (updated, skipped) in results.items():
         print(f"{name}: {updated} updated, {skipped} skipped (no text)")
 
 
