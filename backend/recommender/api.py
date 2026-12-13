@@ -4,7 +4,7 @@ Start (from backend/recommender):
     python -m uvicorn api:app
 Docs: http://127.0.0.1:8000/docs
 
-No login yet: keep it on 127.0.0.1 (uvicorn's default) or behind the SvelteKit server.
+No login yet: keep it on 127.0.0.1 (uvicorn's default) or behind the web app server (web/).
 """
 
 import threading

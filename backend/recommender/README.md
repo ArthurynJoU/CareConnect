@@ -1,4 +1,4 @@
-# Recommender
+﻿# Recommender
 
 Suggests volunteers for a visit request, best first. Python, runs locally.
 
@@ -146,8 +146,8 @@ Example `POST /embed`:
 - `/recommendations` uses a read-only database connection. `POST /embed` writes in one
   transaction, one call at a time.
 - **No login yet.** Anyone who can reach the port can read volunteer names and start
-  `POST /embed`. Keep it on `127.0.0.1` (uvicorn's default) or call it only from the SvelteKit
-  server until there is authentication.
+  `POST /embed`. Keep it on `127.0.0.1` (uvicorn's default) or call it only from the web app
+  server (`web/`) until there is authentication.
 
 ## 4. Tests
 

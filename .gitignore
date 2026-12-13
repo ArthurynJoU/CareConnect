@@ -1,6 +1,27 @@
-.idea/
+# OS and editors
 .DS_Store
-.venv/
-.pytest_cache/
-__pycache__/
 Thumbs.db
+.idea/
+
+# Secrets: only the example files are committed
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.pem
+
+# Python (backend/recommender)
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Web app (web/): dependencies and generated files
+node_modules/
+web/dist/
+web/.next/
+web/.vinext/
+web/.wrangler/
+web/next-env.d.ts
+web/coverage/
+*.tsbuildinfo
+npm-debug.log*
