@@ -110,11 +110,11 @@ describe("volunteers in PostgreSQL", { skip: !db && "DATABASE_URL is not set" },
     });
   });
 
-  test("seed users share the test password; relatives log in too, managers not yet", async () => {
+  test("seed users share the test password; every role logs in", async () => {
     await inRollback(async (sql) => {
       assert.ok((await loginPostgres(sql, "jonas.bauer@example.com", "careconnect123"))?.id);
       assert.equal((await loginPostgres(sql, "claudia.schwarz@example.com", "careconnect123"))?.role, "relative");
-      assert.equal(await loginPostgres(sql, "katrin.lehner@example.com", "careconnect123"), undefined);
+      assert.equal((await loginPostgres(sql, "katrin.lehner@example.com", "careconnect123"))?.role, "manager");
     });
   });
 

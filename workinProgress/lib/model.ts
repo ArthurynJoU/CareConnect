@@ -26,6 +26,11 @@ export type Member = Person & {
   motivation?: string;
   /** Hours counted (volunteer_stats.hours_counted) */
   hours?: number;
+  // Managers stored in PostgreSQL (managers, manager_cities) also have these:
+  /** The cities this manager is responsible for */
+  cities?: string[];
+  /** managers.can_approve_managers */
+  canApproveManagers?: boolean;
 };
 /** Volunteers and relatives stored in PostgreSQL have ids like "pg:4" (users.id 4). */
 export const isPostgresMember = (m: Pick<Member, "id">) => m.id.startsWith("pg:");
@@ -148,6 +153,28 @@ export type Office = {
   phone: string;
   email: string;
 };
+/** Decided: the organisation's details are fixed text in the app, no table and no edit form. */
+export const officeDetails: Office = {
+  address: "CareConnect office, Hauptplatz 1, 4020 Linz",
+  hours: "Mon–Fri 9:00–16:00",
+  phone: "+43 732 000000",
+  email: "info@careconnect.example",
+};
+/** One volunteer from the recommender (GET /recommendations/{id}); factors are 0..1. */
+export type Recommendation = {
+  volunteer: string; // "pg:<users.id>"
+  name: string;
+  score: number;
+  familiarity: number;
+  sharedInterests: number;
+  fitForTask: number;
+  skillMatch: number;
+};
+/** The three answers the Suggest screen can get. */
+export type Recommendations =
+  | { status: "ok"; items: Recommendation[] }
+  | { status: "message"; message: string } // e.g. 409: the request is not open
+  | { status: "unavailable" };
 export type View = {
   me: Member | null;
   people: Recipient[];

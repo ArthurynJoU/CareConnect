@@ -16,10 +16,10 @@ import {
 } from "../model";
 import { makePasswordHash, verifyPassword } from "./password";
 import {
+  accountDetails,
   birthYear,
   capitalize,
   checkEmailFree,
-  email,
   findCity,
   fullNameOf,
   memberId,
@@ -42,14 +42,6 @@ import {
 } from "./common";
 
 // ---------- form rules ----------
-
-/** Sign-up and Account fields of a relative. users has no city column, so there is none here. */
-const accountDetails = z.object({
-  first: short,
-  last: short,
-  email,
-  phone: tel, // users.phone is NOT NULL
-});
 
 /** Person with dementia: care_recipients + the relationship in care_recipient_relatives. */
 const personDetails = z.object({

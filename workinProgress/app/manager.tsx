@@ -1,15 +1,24 @@
 "use client";
-import { useState } from "react";
-import { Mail, Users } from "lucide-react";
-import { format } from "date-fns";
-import { fullName, roles, isOpen, upcoming } from "@/lib/model";
+import { useEffect, useState } from "react";
+import { Sparkles, Users } from "lucide-react";
 import {
+  fullName,
+  genders,
+  roles,
+  isOpen,
+  upcoming,
+  type Member,
+  type Recommendation,
+  type Recommendations,
+  type Visit,
+} from "@/lib/model";
+import {
+  Area,
   Back,
   Btn,
   Card,
   Detail,
   Empty,
-  Field,
   Form,
   Link,
   Section,
@@ -19,19 +28,86 @@ import {
   Status,
 } from "./ui";
 import { Visits, when } from "./visits";
+import { OfficeDetails } from "./general";
+
+/** One account waiting for approval (volunteer or manager). */
+function AccountCard({ a }: { a: Member }) {
+  const { me, view, run, notify } = useCare();
+  async function review(status: string, cities: string[] = []) {
+    if (await run("approve", { id: a.id, status, cities }))
+      notify("Account " + status + ".");
+  }
+  const manager = a.role === "manager";
+  return (
+    <Card>
+      <div className="spread">
+        <h3>{fullName(a)}</h3>
+        <span className="muted">{roles[a.role]}</span>
+      </div>
+      <div className="details">
+        <Detail title="Email">{a.email}</Detail>
+        <Detail title="Phone">{a.phone}</Detail>
+        {!manager && (
+          <>
+            <Detail title="City">{a.city}</Detail>
+            <Detail title="Gender">{a.gender && genders[a.gender]}</Detail>
+            <Detail title="Birth year">{a.birthYear}</Detail>
+            <Detail title="Skills">{a.skillList?.join(", ")}</Detail>
+            <Detail title="Interests">{a.interests}</Detail>
+            <Detail title="Why they want to help">{a.motivation}</Detail>
+          </>
+        )}
+      </div>
+      {manager ? (
+        // Only managers with can_approve_managers see new managers. Approving assigns cities.
+        <Form
+          submit={(b) =>
+            review(
+              "approved",
+              Object.keys(b)
+                .filter((k) => k.startsWith("city:"))
+                .map((k) => k.slice(5)),
+            )
+          }
+        >
+          <fieldset className="stack tight">
+            <legend>Cities for this manager</legend>
+            {view.options.cities.map((c) => (
+              <label key={c} className="check">
+                <input type="checkbox" name={"city:" + c} />
+                <span>{c}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="actions">
+            {me.canApproveManagers && <Btn type="submit">Approve</Btn>}
+            <Btn kind="dangerOutline" onClick={() => review("declined")}>
+              Decline
+            </Btn>
+          </div>
+        </Form>
+      ) : (
+        <div className="actions">
+          <Btn onClick={() => review("approved")}>Approve</Btn>
+          <Btn kind="dangerOutline" onClick={() => review("declined")}>
+            Decline
+          </Btn>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export function Coordination() {
-  const { me, view, run, notify } = useCare();
+  const { me, view } = useCare();
   if (me.role !== "manager" || me.status !== "approved") return <Missing />;
   const accounts = view.members.filter((a) => a.status === "pending");
   const pending = view.visits.filter((v) => v.status === "pending");
+  // "Needs a volunteer" = open and rescheduled
   const open = view.visits.filter((v) => isOpen(v) && upcoming(v));
   const scheduled = view.visits.filter(
     (v) => v.status === "confirmed" && upcoming(v),
   );
-  async function review(id: string, status: string) {
-    if (await run("approve", { id, status })) notify("Account " + status + ".");
-  }
   return (
     <>
       <Heading
@@ -43,30 +119,12 @@ export function Coordination() {
       >
         Coordination
       </Heading>
+      {!!me.cities?.length && (
+        <p className="muted">Your cities: {me.cities.join(", ")}</p>
+      )}
       <Section title="Accounts to review">
         {accounts.length ? (
-          accounts.map((a) => (
-            <Card key={a.id}>
-              <div className="spread">
-                <h3>{fullName(a)}</h3>
-                <span className="muted">{roles[a.role]}</span>
-              </div>
-              <div className="details">
-                <Detail title="Email">{a.email}</Detail>
-                <Detail title="Area">{a.area}</Detail>
-                <Detail title="Skills and interests">{a.skills}</Detail>
-              </div>
-              <div className="actions">
-                <Btn onClick={() => review(a.id, "approved")}>Approve</Btn>
-                <Btn
-                  kind="dangerOutline"
-                  onClick={() => review(a.id, "declined")}
-                >
-                  Decline
-                </Btn>
-              </div>
-            </Card>
-          ))
+          accounts.map((a) => <AccountCard a={a} key={a.id} />)
         ) : (
           <Empty icon={Users}>No accounts awaiting review.</Empty>
         )}
@@ -74,7 +132,7 @@ export function Coordination() {
       <Section title="Requests to review">
         <Visits items={pending} empty="No requests awaiting review." />
       </Section>
-      <Section title="Open requests">
+      <Section title="Needs a volunteer">
         <Visits items={open} empty="No open requests." />
       </Section>
       <Section title="Confirmed visits">
@@ -83,27 +141,73 @@ export function Coordination() {
     </>
   );
 }
+
+/** 0..1 -> a word a manager understands, with the percent. */
+function level(x: number) {
+  const word =
+    x >= 0.67 ? "strong" : x >= 0.34 ? "some" : x > 0 ? "little" : "none";
+  return `${word} (${Math.round(x * 100)}%)`;
+}
+
+/** Why the recommender suggests this volunteer, in plain words. */
+function Reasons({
+  r,
+  v,
+  person,
+}: {
+  r: Recommendation;
+  v: Visit;
+  person: string;
+}) {
+  const wanted = v.skills ? v.skills.split(", ").length : 0;
+  return (
+    <span className="muted fine stack tight">
+      <span>
+        {r.familiarity
+          ? `Has visited ${person} before`
+          : `Has not visited ${person} yet`}
+      </span>
+      <span>Shared interests: {level(r.sharedInterests)}</span>
+      <span>
+        Fit for this visit: {level(r.fitForTask)} — skills and motivation
+        compared with the profile and the request
+      </span>
+      <span>
+        {wanted
+          ? `Has ${Math.round(r.skillMatch * wanted)} of ${wanted} wanted skills`
+          : "No skills requested"}
+      </span>
+    </span>
+  );
+}
+
 export function Suggest() {
   const { view, me, run, go, notify, keyId } = useCare();
   const v = view.visits.find((v) => v.id === keyId);
   const [picked, setPicked] = useState<string[]>([]);
-  if (!v || me.role !== "manager" || !isOpen(v)) return <Missing />;
+  const [result, setResult] = useState<Recommendations | null>(null);
+  const ready = !!v && me.role === "manager" && isOpen(v);
+  // The app server asks the recommender (never the browser).
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    run("recommendations", { id: keyId }).then((r) => {
+      if (alive) setResult(r?.recommendations ?? { status: "unavailable" });
+    });
+    return () => {
+      alive = false;
+    };
+    // Load once per request; `run` is a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyId, ready]);
+  if (!v || !ready) return <Missing />;
   const p = view.people.find((p) => p.id === v.recipient);
-  const volunteers = view.members.filter(
-    (m) =>
-      m.role === "volunteer" &&
-      m.status === "approved" &&
-      !v.previous.includes(m.id),
-  );
-  const last = view.members.find(
-    (m) => m.id === v.previous[v.previous.length - 1],
-  );
+  const previous = view.members.find((m) => m.id === v.previous[0]);
+  const rescheduled = v.status === "rescheduled";
   return (
     <>
       <Back to="coordination">Coordination</Back>
-      <h1>
-        {v.status === "replacement" ? "Find a replacement" : "Suggest a visit"}
-      </h1>
+      <h1>{rescheduled ? "Find a volunteer again" : "Suggest a visit"}</h1>
       <Card>
         <div className="spread">
           <h2>{v.title}</h2>
@@ -118,142 +222,93 @@ export function Suggest() {
           <Detail title="When">{when(v)}</Detail>
           <Detail title="Area">{v.area}</Detail>
           <Detail title="Skills">{v.skills}</Detail>
-          <Detail title="Cancelled by">{fullName(last)}</Detail>
-          <Detail title="Reason">{v.reason}</Detail>
-          <Detail title="Handover notes">{v.handover}</Detail>
+          {rescheduled && previous && (
+            <Detail title="Previous volunteer">
+              {fullName(previous)} (the time was changed)
+            </Detail>
+          )}
         </div>
       </Card>
-      <Section title="Volunteers">
-        {volunteers.length ? (
-          <>
-            {volunteers.map((m) => (
-              <label className="option" key={m.id}>
-                <div className="grow">
-                  <strong>{fullName(m)}</strong>
-                  <span className="muted">
-                    {[m.area, m.skills].filter(Boolean).join(" · ")}
+      <Section title="Recommended volunteers">
+        {!result ? (
+          <p className="muted">Loading recommendations…</p>
+        ) : result.status === "unavailable" ? (
+          <Empty icon={Sparkles}>Recommendations are unavailable</Empty>
+        ) : result.status === "message" ? (
+          <Empty icon={Sparkles}>{result.message}</Empty>
+        ) : !result.items.length ? (
+          <Empty icon={Users}>No matching volunteers.</Empty>
+        ) : (
+          <Form
+            submit={async (b) => {
+              if (
+                await run("suggest", { id: v.id, offers: picked, note: b.note })
+              ) {
+                go("coordination");
+                notify("Visit suggested.");
+              }
+            }}
+          >
+            <p className="muted fine">
+              Ranked by the recommender: visits with this person before (20%),
+              shared interests (30%), fit for this visit (30%) and wanted
+              skills (20%).
+            </p>
+            {result.items.map((r) => (
+              <label className="option" key={r.volunteer}>
+                <div className="grow stack tight">
+                  <span className="spread">
+                    <strong>{r.name}</strong>
+                    <strong>Match {Math.round(r.score * 100)}%</strong>
                   </span>
+                  <Reasons r={r} v={v} person={p ? p.first : "this person"} />
                 </div>
-                {v.offers.includes(m.id) ? (
+                {v.offers.includes(r.volunteer) ? (
                   <span>Sent</span>
                 ) : (
                   <input
                     type="checkbox"
-                    checked={picked.includes(m.id)}
+                    checked={picked.includes(r.volunteer)}
                     onChange={(e) =>
                       setPicked(
                         e.target.checked
-                          ? [...picked, m.id]
-                          : picked.filter((x) => x !== m.id),
+                          ? [...picked, r.volunteer]
+                          : picked.filter((x) => x !== r.volunteer),
                       )
                     }
                   />
                 )}
               </label>
             ))}
+            <Area
+              name="note"
+              label="Note for the volunteer (optional)"
+              placeholder="For example: You already know Maria, she would be happy to see you."
+            />
             <p className="muted">
               The first volunteer to accept gets the visit.
             </p>
             <div>
-              <Btn
-                disabled={!picked.length}
-                onClick={async () => {
-                  if (await run("suggest", { id: v.id, offers: picked })) {
-                    go("coordination");
-                    notify("Visit suggested.");
-                  }
-                }}
-              >
+              <Btn type="submit" disabled={!picked.length}>
                 Send suggestion
               </Btn>
             </div>
-          </>
-        ) : (
-          <Empty icon={Users}>No eligible volunteers.</Empty>
+          </Form>
         )}
       </Section>
     </>
   );
 }
+
+/** Decided: static text, no table and no edit form. */
 export function Organisation() {
-  const { me, view, route, run, notify } = useCare();
-  const o = view.office;
+  const { me } = useCare();
   if (me.role !== "manager") return <Missing />;
-  if (route === "messages")
-    return (
-      <>
-        <h1>Messages</h1>
-        {view.messages.length ? (
-          view.messages.map((m) => (
-            <Card key={m.id}>
-              <div className="spread">
-                <h3>{m.name}</h3>
-                <span className="muted">
-                  {format(m.time, "d MMM yyyy, HH:mm")}
-                </span>
-              </div>
-              <p className="multiline">{m.body}</p>
-              <div className="spread">
-                <a className="link" href={"mailto:" + m.email}>
-                  <Mail />
-                  {m.email}
-                </a>
-                <Btn
-                  kind="secondary slim"
-                  onClick={() => run("read", { id: m.id })}
-                >
-                  {m.read ? "Mark unread" : "Mark as read"}
-                </Btn>
-              </div>
-            </Card>
-          ))
-        ) : (
-          <Empty icon={Mail}>No messages.</Empty>
-        )}
-      </>
-    );
   return (
     <div className="stack narrow">
       <h1>Organisation</h1>
-      <Card>
-        <h2>Contact details</h2>
-        <p className="muted">These details appear on the contact page.</p>
-        <Form
-          submit={async (b) => {
-            if (await run("office", b)) notify("Contact details saved.");
-          }}
-        >
-          <Field
-            label="Address"
-            defaultValue={o.address}
-            name="address"
-            required={false}
-          />
-          <Field
-            label="Office hours"
-            defaultValue={o.hours}
-            name="hours"
-            required={false}
-          />
-          <Field
-            label="Phone"
-            type="tel"
-            defaultValue={o.phone}
-            name="phone"
-            required={false}
-          />
-          <Field
-            label="Email address"
-            type="email"
-            defaultValue={o.email}
-            name="email"
-            required={false}
-          />
-          <div>
-            <Btn type="submit">Save changes</Btn>
-          </div>
-        </Form>
-      </Card>
+      <p className="muted">These details appear on the contact page.</p>
+      <OfficeDetails />
     </div>
   );
 }

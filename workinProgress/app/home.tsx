@@ -102,7 +102,8 @@ export function Dashboard() {
     next = visits.filter((v) => upcoming(v) && v.status === "confirmed");
   const offers = visits.filter((v) => v.offers.includes(me.id) && isOpen(v));
   const open = visits.filter((v) => isOpen(v) && upcoming(v));
-  const replacement = open.filter((v) => v.status === "replacement");
+  // Rescheduled: the time changed and the volunteer lost the slot, so it needs a volunteer again.
+  const rescheduled = open.filter((v) => v.status === "rescheduled");
   const pending = visits.filter((v) => v.status === "pending");
   const tasks =
     members.filter((m) => m.status === "pending").length + pending.length;
@@ -227,14 +228,14 @@ export function Dashboard() {
         </>
       ) : (
         <>
-          {replacement.map((v) => (
+          {rescheduled.map((v) => (
             <div key={v.id} className="notice alert">
-              <strong>Replacement needed</strong>
+              <strong>Needs a volunteer again</strong>
               <span>
                 {fullName(people.find((p) => p.id === v.recipient))} · {when(v)}
               </span>
               <Link kind="btn" to={"suggest/" + v.id}>
-                Find a replacement
+                Find a volunteer
               </Link>
             </div>
           ))}

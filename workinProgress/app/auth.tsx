@@ -5,9 +5,7 @@ import {
   Users,
   HeartHandshake,
   ClipboardList,
-  Download,
   ChevronRight,
-  Copy,
 } from "lucide-react";
 import {
   genders,
@@ -29,9 +27,7 @@ import {
   Link,
   Card,
   Form,
-  Back,
   Btn,
-  saveFile,
 } from "./ui";
 
 export function Login() {
@@ -59,7 +55,6 @@ export function Login() {
             type="password"
             autoComplete="current-password"
             placeholder="Enter your password"
-            action={<Link to="reset">Forgot password?</Link>}
           />
           <Btn type="submit">Sign in</Btn>
         </Form>
@@ -71,91 +66,6 @@ export function Login() {
           <ChevronRight size={18} />
         </Link>
       </div>
-    </div>
-  );
-}
-export function Recovery() {
-  const { run, go } = useCare();
-  return (
-    <>
-      <Back to="login">Sign in</Back>
-      <h1>Reset password</h1>
-      <Card>
-        <p>Use the recovery code you saved when you created your account.</p>
-        <Form
-          submit={async (b) => {
-            if (await run("reset", b)) go("recovery");
-          }}
-        >
-          <Field
-            label="Email address"
-            name="email"
-            type="email"
-            autoComplete="email"
-          />
-          <Field label="Recovery code" name="code" autoComplete="off" />
-          <Field
-            label="New password"
-            name="password"
-            type="password"
-            minLength={8}
-            hint="At least 8 characters"
-            autoComplete="new-password"
-          />
-          <Btn type="submit">Reset password</Btn>
-        </Form>
-      </Card>
-    </>
-  );
-}
-export function Code() {
-  const { code, clearCode, go, notify } = useCare();
-  return (
-    <div className="stack narrow">
-      <h1>Save your recovery code</h1>
-      <Card>
-        <p>
-          You’ll need this code if you forget your password. Keep it somewhere
-          private.
-        </p>
-        <code className="recovery">{code}</code>
-        <div className="actions">
-          <Btn
-            kind="secondary"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(code);
-                notify("Code copied.");
-              } catch {
-                notify("Select the code to copy it.", true);
-              }
-            }}
-          >
-            <Copy />
-            Copy
-          </Btn>
-          <Btn
-            kind="secondary"
-            onClick={() =>
-              saveFile(
-                "CareConnect-recovery.txt",
-                "CareConnect recovery code\n" + code,
-              )
-            }
-          >
-            <Download />
-            Download
-          </Btn>
-        </div>
-      </Card>
-      <Btn
-        onClick={() => {
-          clearCode();
-          go("dashboard");
-        }}
-      >
-        Continue to dashboard
-      </Btn>
     </div>
   );
 }
@@ -205,8 +115,9 @@ export function AccountFields({
       )}
       {role === "volunteer" ? (
         <VolunteerFields values={values} />
-      ) : role === "family" ? (
+      ) : (
         // users.phone is NOT NULL; users has no city column, so no "City or area" here.
+        // (A new manager gets their cities when another manager approves them.)
         <Field
           label="Phone"
           type="tel"
@@ -215,25 +126,6 @@ export function AccountFields({
           autoComplete="tel"
           maxLength={30}
         />
-      ) : (
-        <div className="pair">
-          <Field
-            label="Phone (optional)"
-            required={false}
-            type="tel"
-            name="phone"
-            defaultValue={values?.phone}
-            autoComplete="tel"
-            maxLength={30}
-          />
-          <Field
-            label="City or area (optional)"
-            required={false}
-            name="area"
-            defaultValue={values?.area}
-            autoComplete="address-level2"
-          />
-        </div>
       )}
     </>
   );
@@ -477,7 +369,7 @@ export function Register() {
         person,
       })
     )
-      go("recovery");
+      go("dashboard");
   };
   return (
     <>
@@ -545,6 +437,12 @@ export function Register() {
               <p className="muted">
                 A manager must approve your account before you can accept
                 visits.
+              </p>
+            )}
+            {role === "manager" && (
+              <p className="muted">
+                Another manager must approve your account and choose your
+                cities.
               </p>
             )}
             <label className="check">

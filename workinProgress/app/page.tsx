@@ -38,7 +38,7 @@ import {
   type Result,
   type Data,
 } from "./ui";
-import { Login, Register, Recovery, Code } from "./auth";
+import { Login, Register } from "./auth";
 import { Emergency, About, Privacy, Contact, Guides, Account } from "./general";
 import { Dashboard, People, Profile, Request } from "./home";
 import { Feed, Schedule, VisitDetails, Reports } from "./visits";
@@ -61,7 +61,6 @@ const pages: Record<Role, NavItem[]> = {
     ["coordination", "Coordination", ClipboardList],
     ["people", "Recipient profiles", Users],
     ["organisation", "Organisation", Building2],
-    ["messages", "Messages", MessagesSquare],
     ["guides", "Guidelines", BookOpen],
   ],
 };
@@ -74,7 +73,6 @@ const links = [
 const publicPages: Record<string, () => React.ReactNode> = {
   login: Login,
   register: Register,
-  reset: Recovery,
   emergency: Emergency,
   privacy: Privacy,
   about: About,
@@ -102,8 +100,7 @@ const privatePages: Record<string, () => React.ReactNode> = {
   coordination: Coordination,
   suggest: Suggest,
   organisation: Organisation,
-  messages: Organisation,
-  recovery: Code,
+  reject: VisitDetails,
 };
 function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
   const { me, route } = useCare(),
@@ -195,7 +192,7 @@ function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
   );
 }
 function Sidebar({ open, close }: { open: boolean; close: () => void }) {
-  const { me, run, go, view, route } = useCare();
+  const { me, run, go, route } = useCare();
   const items: NavItem[] = [["dashboard", "Dashboard", LayoutDashboard]];
   if (me.role === "manager" && me.status !== "approved")
     items.push(["contact", "Contact", MessagesSquare]);
@@ -210,10 +207,10 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
         report: "schedule",
         cancel: "schedule",
         decline: "schedule",
+        reject: "coordination",
         visit: me.role === "manager" ? "coordination" : "schedule",
       } as Record<string, string>
     )[route] || route;
-  const unread = view.messages.filter((m) => !m.read).length;
   return (
     <>
       {open && (
@@ -236,7 +233,6 @@ function Sidebar({ open, close }: { open: boolean; close: () => void }) {
             >
               <Icon />
               <span>{label}</span>
-              {!!unread && to === "messages" && <b>{unread}</b>}
             </Link>
           ))}
           <hr />
@@ -299,8 +295,7 @@ export default function App() {
   const [view, setView] = useState(emptyView),
     [path, setPath] = useState(""),
     [busy, setBusy] = useState(false);
-  const [code, setCode] = useState(""),
-    [dark, setDark] = useState(false),
+  const [dark, setDark] = useState(false),
     [open, setOpen] = useState(true),
     [small, setSmall] = useState(false);
   const [toast, setToast] = useState<{
@@ -367,14 +362,12 @@ export default function App() {
     : Object.hasOwn(publicPages, raw)
       ? raw
       : "login";
-  if (route === "recovery" && !code) route = "dashboard";
   if (
     pending &&
-    !["account", "emergency", "privacy", "recovery", "contact"].includes(route)
+    !["account", "emergency", "privacy", "contact"].includes(route)
   )
     route = "dashboard";
   useEffect(() => {
-    if (route !== "recovery") setCode("");
     document.title =
       (document.querySelector("main h1")?.textContent || "CareConnect") +
       " · CareConnect";
@@ -397,8 +390,6 @@ export default function App() {
     try {
       const data = await request(action, body);
       setView(data.view);
-      if (data.code) setCode(data.code);
-      if (!data.view.me) setCode("");
       return data;
     } catch (e) {
       notify(
@@ -432,13 +423,11 @@ export default function App() {
         route,
         keyId,
         busy,
-        code,
         dark,
         go,
         run,
         notify,
         refresh,
-        clearCode: () => setCode(""),
         toggleTheme,
       }}
     >

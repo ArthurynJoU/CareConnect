@@ -479,20 +479,65 @@ function Decline({ v }: { v: Visit }) {
 }
 export function Review({ v }: { v: Visit }) {
   const { run, go, notify } = useCare();
-  async function review(status: string) {
-    if (await run("review", { id: v.id, status })) {
-      go("coordination");
-      notify("Request " + status + ".");
-    }
-  }
   return (
     <div className="actions">
-      <Btn disabled={v.start <= Date.now()} onClick={() => review("approved")}>
+      <Btn
+        disabled={v.start <= Date.now()}
+        onClick={async () => {
+          if (await run("review", { id: v.id, status: "approved" })) {
+            go("coordination");
+            notify("Request approved.");
+          }
+        }}
+      >
         Approve
       </Btn>
-      <Btn kind="dangerOutline" onClick={() => review("declined")}>
+      <Link kind="btn dangerOutline" to={"reject/" + v.id}>
         Decline
-      </Btn>
+      </Link>
+    </div>
+  );
+}
+/** A manager declines a request: the reason is required and shown to the family (decline_reason). */
+function DeclineRequest({ v }: { v: Visit }) {
+  const { run, go, notify } = useCare();
+  return (
+    <div className="stack narrow">
+      <Back to={"visit/" + v.id}>Visit details</Back>
+      <h1>Decline this request?</h1>
+      <Card>
+        <h2>{v.title}</h2>
+        <p>{when(v)}</p>
+        <Form
+          submit={async (b) => {
+            if (
+              await run("review", {
+                id: v.id,
+                status: "declined",
+                reason: b.reason,
+              })
+            ) {
+              go("coordination");
+              notify("Request declined.");
+            }
+          }}
+        >
+          <Area
+            name="reason"
+            label="Reason for the family"
+            placeholder="For example: Volunteers may not give medication."
+            required
+          />
+          <div className="actions">
+            <Link kind="btn secondary" to={"visit/" + v.id}>
+              Back
+            </Link>
+            <Btn kind="danger" type="submit">
+              Decline request
+            </Btn>
+          </div>
+        </Form>
+      </Card>
     </div>
   );
 }
@@ -511,6 +556,8 @@ export function VisitDetails() {
   if (route === "report" && isDue(v) && volunteer) return <ReportForm v={v} />;
   if (route === "cancel" && canCancel)
     return volunteer ? <Decline v={v} /> : <Cancel v={v} />;
+  if (route === "reject" && manager && v.status === "pending")
+    return <DeclineRequest v={v} />;
   if (route === "decline" && volunteer && v.offers.includes(me.id))
     return <Decline v={v} />;
   const back = manager
@@ -548,7 +595,6 @@ export function VisitDetails() {
               </Detail>
             )}
             <Detail title="Notes for the family">{report.notes}</Detail>
-            {!family && <Detail title="Feedback">{report.feedback}</Detail>}
           </div>
           {/* Decided: the family only reads the report (no feedback form). */}
         </Card>
@@ -572,8 +618,12 @@ export function VisitDetails() {
           <Detail title="Meeting point">{v.address}</Detail>
           <Detail title="Description">{v.description}</Detail>
           <Detail title="Skills">{v.skills}</Detail>
-          {family && v.status === "declined" && (
-            <Detail title="Reason from the manager">{v.reason}</Detail>
+          {(family || manager) && v.status === "declined" && (
+            <Detail
+              title={family ? "Reason from the manager" : "Reason for the family"}
+            >
+              {v.reason}
+            </Detail>
           )}
           {manager && <Detail title="Handover notes">{v.handover}</Detail>}
           {volunteer && v.note && (
@@ -584,8 +634,8 @@ export function VisitDetails() {
         {manager && isOpen(v) && v.start > Date.now() && (
           <div>
             <Link kind="btn" to={"suggest/" + v.id}>
-              {v.status === "replacement"
-                ? "Find a replacement"
+              {v.status === "rescheduled"
+                ? "Find a volunteer again"
                 : "Suggest to volunteers"}
             </Link>
           </div>

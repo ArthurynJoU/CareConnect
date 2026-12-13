@@ -13,6 +13,8 @@ export type Sql = postgres.ISql;
 /** What an action tells the route: run POST /embed afterwards, and which page to open. */
 export type ActionResult = { embed?: boolean; target?: string };
 
+export type PgRole = "volunteer" | "relative" | "manager";
+
 // ---------- ids ----------
 // users.id 4 <-> "pg:4"; care_recipients.id 2 <-> "pg-r:2"
 export const memberId = (userId: number) => "pg:" + userId;
@@ -56,28 +58,37 @@ export const oneOf = <T extends Record<string, string>>(map: T, message: string)
   });
 export const skillList = z.array(z.string().max(160)).max(50).default([]);
 
+/** Sign-up and Account fields of a relative or manager (users has no city column). */
+export const accountDetails = z.object({
+  first: short,
+  last: short,
+  email,
+  phone: tel, // users.phone is NOT NULL
+});
+
 // ---------- login ----------
 
 /**
- * Checks email and password against users.password_hash, for volunteers and relatives
- * (managers still use the D1 accounts). Returns `undefined` when no such user has this email,
- * so the app can try its D1 accounts. A wrong password is an error, not a fallback.
+ * Checks email and password against users.password_hash, for every role.
+ * Returns `undefined` when no user has this email. A wrong password is an error.
  */
 export async function loginPostgres(
   sql: Sql,
   emailInput: unknown,
   passwordInput: unknown,
-): Promise<{ id: number; role: "volunteer" | "relative" } | undefined> {
+): Promise<{ id: number; role: PgRole } | undefined> {
   const address = email.safeParse(emailInput);
   if (!address.success) return undefined;
-  const [user] = await sql<{ id: number; role: "volunteer" | "relative"; password_hash: string }[]>`
+  const [user] = await sql<{ id: number; role: PgRole; password_hash: string }[]>`
     SELECT u.id::int AS id, u.role, u.password_hash
     FROM users u
     LEFT JOIN volunteers v ON v.user_id = u.id
     LEFT JOIN relatives r ON r.user_id = u.id
+    LEFT JOIN managers m ON m.user_id = u.id
     WHERE lower(u.email) = ${address.data}
       AND ((u.role = 'volunteer' AND v.user_id IS NOT NULL)
-        OR (u.role = 'relative' AND r.user_id IS NOT NULL))`;
+        OR (u.role = 'relative' AND r.user_id IS NOT NULL)
+        OR (u.role = 'manager' AND m.user_id IS NOT NULL))`;
   if (!user) return undefined;
   const ok = await verifyPassword(user.password_hash, z.string().max(128).parse(passwordInput));
   if (!ok) throw new Validation("Email or password is incorrect.");

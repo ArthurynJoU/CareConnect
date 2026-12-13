@@ -4,14 +4,13 @@ import {
   Phone,
   Mail,
   ChevronDown,
-  CheckCircle2,
   Download,
   Moon,
   Sun,
   KeyRound,
   Trash2,
 } from "lucide-react";
-import { roles, fullName, upcoming, isPostgresMember } from "@/lib/model";
+import { roles, fullName, upcoming } from "@/lib/model";
 import {
   Area,
   Back,
@@ -183,42 +182,12 @@ export function OfficeDetails() {
     </Card>
   );
 }
+/** Decided: static contact details, no form and no Messages page. */
 export function Contact() {
-  const { run } = useCare(),
-    [sent, setSent] = useState(false);
   return (
     <>
       <h1>Contact</h1>
       <OfficeDetails />
-      {sent ? (
-        <Card>
-          <h2>
-            <CheckCircle2 /> Message sent
-          </h2>
-          <Btn kind="secondary" onClick={() => setSent(false)}>
-            Send another message
-          </Btn>
-        </Card>
-      ) : (
-        <Card>
-          <h2>Message the managers</h2>
-          <Form
-            submit={async (b) => {
-              if (await run("contact", b)) setSent(true);
-            }}
-          >
-            <Field label="Full name" name="name" autoComplete="name" />
-            <Field
-              label="Email address"
-              type="email"
-              name="email"
-              autoComplete="email"
-            />
-            <Area label="Message" name="body" required />
-            <Btn type="submit">Send message</Btn>
-          </Form>
-        </Card>
-      )}
       <p>
         For emergencies, use <Link to="emergency">Emergency contact</Link>.
       </p>
@@ -267,32 +236,21 @@ export function Account() {
           </div>
         </Form>
       </Card>
-      <Section
-        title={
-          isPostgresMember(me) ? "Password" : "Password and recovery"
-        }
-      >
+      {/* Decided: no recovery codes (not in our design). */}
+      <Section title="Password">
         <Card>
           <div className="actions">
             <Btn kind="secondary" onClick={() => toggle("password")}>
               <KeyRound />
               Change password
             </Btn>
-            {/* Recovery codes are not stored in PostgreSQL, so volunteers there do not get one. */}
-            {!isPostgresMember(me) && (
-              <Btn kind="secondary" onClick={() => toggle("newCode")}>
-                New recovery code
-              </Btn>
-            )}
           </div>
-          {(mode === "password" || mode === "newCode") && (
+          {mode === "password" && (
             <Form
-              key={mode}
               submit={async (b) => {
-                if (await run(mode, b)) {
+                if (await run("password", b)) {
                   setMode("");
-                  if (mode === "newCode") go("recovery");
-                  else notify("Password changed.");
+                  notify("Password changed.");
                 }
               }}
             >
@@ -302,22 +260,16 @@ export function Account() {
                 type="password"
                 autoComplete="current-password"
               />
-              {mode === "password" ? (
-                <Field
-                  label="New password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  hint="At least 8 characters"
-                />
-              ) : (
-                <p>Your old recovery code will stop working.</p>
-              )}
+              <Field
+                label="New password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                hint="At least 8 characters"
+              />
               <div className="actions">
-                <Btn type="submit">
-                  {mode === "password" ? "Save password" : "Replace code"}
-                </Btn>
+                <Btn type="submit">Save password</Btn>
                 <Btn kind="plain" onClick={() => setMode("")}>
                   Cancel
                 </Btn>

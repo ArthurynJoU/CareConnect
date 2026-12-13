@@ -30,22 +30,26 @@ import {
   type View,
   type Visit,
   type Member,
+  type Recommendations,
 } from "@/lib/model";
 export { Card };
 export type Data = Record<string, unknown>;
-export type Result = { view: View; target?: string; code?: string };
+export type Result = {
+  view: View;
+  target?: string;
+  /** Only for the "recommendations" action (Suggest screen) */
+  recommendations?: Recommendations;
+};
 export type AppContext = {
   view: View;
   me: Member;
   route: string;
   keyId: string;
   busy: boolean;
-  code: string;
   dark: boolean;
   go: (route: string) => void;
   run: (action: string, body?: Data) => Promise<Result | undefined>;
   notify: (message: string, error?: boolean) => void;
-  clearCode: () => void;
   toggleTheme: () => void;
   refresh: () => void;
 };
