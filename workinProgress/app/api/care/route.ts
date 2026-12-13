@@ -13,18 +13,22 @@ import {
 import type { View } from "@/lib/model";
 import { z } from "zod";
 import { getChatGPTUser } from "../../chatgpt-auth";
+import { env } from "cloudflare:workers";
 import { hasDatabase, withSql } from "@/lib/pg/client";
 import { sessionUser, startSession } from "@/lib/pg/session";
 import {
-  loginVolunteer,
+  loginPostgres,
   memberId,
   readGuides,
   readOptions,
-  registerVolunteer,
+  roleOf,
   userIdOf,
-  volunteerAction,
-  volunteerView,
-} from "@/lib/pg/volunteer";
+  type ActionResult,
+  type Sql,
+} from "@/lib/pg/common";
+import { registerVolunteer, volunteerAction, volunteerView } from "@/lib/pg/volunteer";
+import { registerRelative, relativeAction, relativeView } from "@/lib/pg/relative";
+import { refreshEmbeddings } from "@/lib/pg/embed";
 
 export const dynamic = "force-dynamic";
 const response = (body: unknown, status = 200) =>
@@ -33,8 +37,37 @@ const response = (body: unknown, status = 200) =>
     headers: { "Cache-Control": "no-store, private", Vary: "Cookie" },
   });
 
+/** Clear messages for the "one visit per day" indexes (if two saves happen at the same moment). */
+const uniqueMessages: Record<string, string> = {
+  one_visit_per_day_per_recipient:
+    "This person already has a visit on this day. Only one visit per day is possible, please choose another date.",
+  one_visit_per_day_per_volunteer: "You can accept one visit per day.",
+};
+
+/** The view of a signed-in PostgreSQL volunteer or relative. */
+async function postgresView(sql: Sql, userId: number, base: Pick<View, "office">) {
+  const role = await roleOf(sql, userId);
+  if (role === "volunteer") return volunteerView(sql, userId, base);
+  if (role === "relative") return relativeView(sql, userId, base);
+  return undefined;
+}
+/** One action of a signed-in PostgreSQL volunteer or relative (inside a transaction). */
+async function postgresAction(
+  sql: Sql,
+  userId: number,
+  action: string,
+  body: Record<string, unknown>,
+): Promise<ActionResult | void> {
+  const role = await roleOf(sql, userId);
+  if (role === "volunteer") return volunteerAction(sql, userId, action, body);
+  if (role === "relative") return relativeAction(sql, userId, action, body);
+  throw new Validation("Sign in to continue.");
+}
+/** POST /embed on the recommender after a save; never fails the save (see lib/pg/embed.ts). */
+const embed = () => refreshEmbeddings(env.RECOMMENDER_URL || undefined);
+
 /**
- * Volunteers live in PostgreSQL; family and manager accounts still live in D1.
+ * Volunteers and relatives live in PostgreSQL; manager accounts still live in D1.
  * For D1 users and signed-out visitors, the view still gets the PostgreSQL guidelines and the
  * city/skill lists (the sign-up form needs them). If PostgreSQL cannot be reached, the D1 view
  * is shown as before.
@@ -73,9 +106,9 @@ async function handle(req: Request) {
     const records: Records = row ? JSON.parse(row.records) : initial();
     const pgUser = userIdOf(sessionUser(records, hash) ?? "");
 
-    /** The view for a PostgreSQL volunteer; if the user row is gone, the signed-out view. */
+    /** The view for a PostgreSQL user; if the user row is gone, the signed-out view. */
     const pgView = async (userId: number) =>
-      (await withSql((sql) => volunteerView(sql, userId, records))) ??
+      (await withSql((sql) => postgresView(sql, userId, records))) ??
       d1View(records, visible(records));
 
     if (req.method === "GET") {
@@ -132,29 +165,41 @@ async function handle(req: Request) {
       return res;
     }
 
-    // --- PostgreSQL volunteers ---
-    // Sign in: a volunteer email is checked against users.password_hash; other emails go on to D1.
-    // Sign up as a volunteer: the account is created in PostgreSQL.
-    let newVolunteer: number | undefined;
+    // --- PostgreSQL volunteers and relatives ---
+    // Sign in: their emails are checked against users.password_hash; other emails go on to D1.
+    // Sign up as a volunteer or family member: the account is created in PostgreSQL.
+    let newUser: number | undefined,
+      runEmbed = false;
     if (action === "login" && hasDatabase())
-      newVolunteer = await withSql((sql) =>
-        loginVolunteer(sql, body.email, body.password),
-      );
-    if (action === "register" && body.role === "volunteer")
-      newVolunteer = await withSql((sql) =>
+      newUser = (
+        await withSql((sql) => loginPostgres(sql, body.email, body.password))
+      )?.id;
+    if (action === "register" && body.role === "volunteer") {
+      newUser = await withSql((sql) =>
         sql.begin((tx) => registerVolunteer(tx, body)),
       );
-    if (newVolunteer) {
-      const session = await startSession(records, memberId(newVolunteer), hash);
-      if (!(await save())) return conflict();
-      return withCookie(response({ view: await pgView(newVolunteer) }), session);
+      runEmbed = true; // a new volunteer has empty embeddings
     }
-    // A signed-in volunteer: everything except signing out and the contact form goes to PostgreSQL.
-    if (pgUser && action !== "logout" && action !== "contact") {
-      await withSql((sql) =>
-        sql.begin((tx) => volunteerAction(tx, pgUser, action, body)),
+    if (action === "register" && body.role === "family") {
+      const created = await withSql((sql) =>
+        sql.begin((tx) => registerRelative(tx, body)),
       );
-      return response({ view: await pgView(pgUser) });
+      newUser = created.userId;
+      runEmbed = created.embed;
+    }
+    if (newUser) {
+      if (runEmbed) await embed();
+      const session = await startSession(records, memberId(newUser), hash);
+      if (!(await save())) return conflict();
+      return withCookie(response({ view: await pgView(newUser) }), session);
+    }
+    // A signed-in PostgreSQL user: everything except signing out and the contact form goes there.
+    if (pgUser && action !== "logout" && action !== "contact") {
+      const result = await withSql((sql) =>
+        sql.begin((tx) => postgresAction(tx, pgUser, action, body)),
+      );
+      if (result?.embed) await embed(); // after the commit
+      return response({ view: await pgView(pgUser), target: result?.target });
     }
 
     // --- everyone else: his D1 code, unchanged ---
@@ -172,6 +217,9 @@ async function handle(req: Request) {
     return res;
   } catch (e) {
     if (e instanceof Validation) return response({ error: e.message }, 400);
+    const constraint = (e as { constraint_name?: string })?.constraint_name;
+    if (constraint && uniqueMessages[constraint])
+      return response({ error: uniqueMessages[constraint] }, 400);
     if (e instanceof z.ZodError)
       return response(
         { error: e.issues[0]?.message || "Check the form." },

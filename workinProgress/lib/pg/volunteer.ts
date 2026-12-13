@@ -1,11 +1,7 @@
 // Everything a signed-in volunteer sees and does, read from and written to PostgreSQL.
 //
-// The React app keeps family and manager data in D1 for now. A volunteer is a row in `users` +
-// `volunteers`, and the app gives them the id "pg:<users.id>" so the two kinds never mix.
-//
-// Every function takes `sql` as its first input: the route passes a transaction on a real
-// connection, the tests pass a transaction that is rolled back at the end.
-import type postgres from "postgres";
+// A volunteer is a row in `users` + `volunteers`; the app gives them the id "pg:<users.id>".
+// Shared parts (ids, form rules, login, helpers) are in ./common.ts.
 import { z } from "zod";
 import { Validation } from "../service";
 import {
@@ -15,40 +11,43 @@ import {
   type Gender,
   type DurationResult,
   type Member,
-  type Recipient,
   type View,
   type Visit,
 } from "../model";
 import { makePasswordHash, verifyPassword } from "./password";
+import {
+  birthYear,
+  capitalize,
+  checkEmailFree,
+  email,
+  findCity,
+  fullNameOf,
+  memberId,
+  note,
+  oneOf,
+  password,
+  readGuides,
+  readOptions,
+  readRecipients,
+  recipientKey,
+  short,
+  skillList,
+  splitName,
+  tel,
+  toVisitStatus,
+  visitId,
+  type ActionResult,
+  type Sql,
+} from "./common";
 
-export type Sql = postgres.ISql;
+export { memberId, userIdOf, type Sql } from "./common";
 type Status = "approved" | "pending" | "declined";
 
-// ---------- ids ----------
-// "pg:4" <-> users.id 4
-export const memberId = (userId: number) => "pg:" + userId;
-export function userIdOf(member: string): number | null {
-  const match = /^pg:(\d+)$/.exec(member);
-  return match ? Number(match[1]) : null;
-}
-
-// ---------- form checks (the same rules as in lib/service.ts) ----------
-const short = z.string().trim().min(1, "Fill in all required fields.").max(160);
-const note = z.string().trim().max(2500).default("");
-const email = z.string().trim().email("Enter a valid email address.").max(254).toLowerCase();
-const tel = z
-  .string()
-  .trim()
-  .max(30)
-  .regex(/^\+?[0-9 ()-]{5,30}$/, "Enter a valid phone number.")
-  .refine((v) => v.replace(/\D/g, "").length >= 5, "Enter a valid phone number.");
-const password = z.string().min(8, "Use at least 8 characters.").max(128);
 const reason = z
   .string({ required_error: "Write a reason.", invalid_type_error: "Write a reason." })
   .trim()
   .min(1, "Write a reason.")
   .max(2500);
-const visitId = z.coerce.number().int().positive();
 
 /** Sign-up and Account fields of a volunteer (users + volunteers + volunteer_skills). */
 const volunteerDetails = z.object({
@@ -57,43 +56,15 @@ const volunteerDetails = z.object({
   email,
   phone: tel, // users.phone is NOT NULL, so it is required here
   city: short,
-  gender: z.enum(Object.keys(genders) as [Gender, ...Gender[]], {
-    errorMap: () => ({ message: "Choose a gender." }),
-  }),
-  birthYear: z.coerce
-    .number({ invalid_type_error: "Enter your birth year." })
-    .int("Enter your birth year.")
-    .min(1900, "Enter your birth year.")
-    .max(new Date().getFullYear(), "Enter your birth year."),
-  skills: z.array(z.string().max(160)).max(50).default([]),
+  gender: oneOf(genders, "Choose a gender."),
+  birthYear: birthYear("Enter your birth year."),
+  skills: skillList,
   interests: note,
   motivation: note,
 });
 type Details = z.infer<typeof volunteerDetails>;
 
-// ---------- login and sign-up ----------
-
-/**
- * Checks a volunteer's email and password against users.password_hash.
- * Returns the users.id, or `undefined` when no volunteer has this email (then the app tries its
- * own D1 accounts). A wrong password for a volunteer email is an error, not a fallback.
- */
-export async function loginVolunteer(
-  sql: Sql,
-  emailInput: unknown,
-  passwordInput: unknown,
-): Promise<number | undefined> {
-  const address = email.safeParse(emailInput);
-  if (!address.success) return undefined;
-  const [user] = await sql<{ id: number; password_hash: string }[]>`
-    SELECT u.id::int AS id, u.password_hash
-    FROM users u JOIN volunteers v ON v.user_id = u.id
-    WHERE lower(u.email) = ${address.data} AND u.role = 'volunteer'`;
-  if (!user) return undefined;
-  const ok = await verifyPassword(user.password_hash, z.string().max(128).parse(passwordInput));
-  if (!ok) throw new Validation("Email or password is incorrect.");
-  return user.id;
-}
+// ---------- sign-up ----------
 
 /** Creates a volunteer account. It stays 'pending' until a manager approves it. */
 export async function registerVolunteer(sql: Sql, b: Record<string, unknown>): Promise<number> {
@@ -112,7 +83,7 @@ export async function registerVolunteer(sql: Sql, b: Record<string, unknown>): P
     VALUES (${user.id}, ${cityId}, ${fields.gender}, ${fields.birthYear},
             ${fields.interests || null}, ${fields.motivation || null})`;
   await saveSkills(sql, user.id, fields.skills);
-  return user.id;
+  return user.id; // new row: its embeddings are empty, the route calls POST /embed
 }
 
 // ---------- reading: the whole view of one volunteer ----------
@@ -186,7 +157,7 @@ export async function volunteerView(
     const active = mine && r.status === "confirmed";
     return {
       id: String(r.id),
-      recipient: active ? "pg-r:" + r.care_recipient_id : "",
+      recipient: active ? recipientKey(r.care_recipient_id) : "",
       title: r.title,
       description: r.description ?? "",
       skills: r.skills.join(", "),
@@ -283,58 +254,6 @@ async function readMember(sql: Sql, userId: number): Promise<Member | undefined>
   };
 }
 
-async function readRecipients(sql: Sql, ids: number[]): Promise<Recipient[]> {
-  const rows = await sql<
-    {
-      id: number;
-      full_name: string;
-      city: string;
-      about: string | null;
-      must_know: string | null;
-      daily_routine: string | null;
-      what_helps: string | null;
-      triggers: string | null;
-      topics_enjoyed: string | null;
-      emergency_name: string;
-      emergency_phone: string;
-    }[]
-  >`
-    SELECT cr.id::int AS id, cr.full_name, c.name AS city, cr.about, cr.must_know, cr.daily_routine,
-           cr.what_helps, cr.triggers, cr.topics_enjoyed, cr.emergency_name, cr.emergency_phone
-    FROM care_recipients cr JOIN cities c ON c.id = cr.city_id
-    WHERE cr.id IN ${sql(ids)}`;
-  return rows.map((p) => {
-    const [first, last] = splitName(p.full_name);
-    return {
-      id: "pg-r:" + p.id,
-      owner: "",
-      first,
-      last,
-      area: p.city,
-      contact: p.emergency_name,
-      phone: p.emergency_phone,
-      about: [p.about, p.must_know].filter(Boolean).join("\n\n"),
-      routine: p.daily_routine ?? "",
-      help: p.what_helps ?? "",
-      avoid: p.triggers ?? "",
-      interests: p.topics_enjoyed ?? "",
-    };
-  });
-}
-
-export async function readGuides(sql: Sql) {
-  const rows = await sql<{ id: number; title: string; body: string }[]>`
-    SELECT id::int AS id, title, body FROM guidelines ORDER BY sort_order`;
-  return rows.map((g) => ({ id: String(g.id), title: g.title, body: g.body }));
-}
-
-/** Choices for the City and Skills fields and the feed filters. */
-export async function readOptions(sql: Sql): Promise<View["options"]> {
-  const cities = await sql<{ name: string }[]>`SELECT name FROM cities ORDER BY name`;
-  const skills = await sql<{ name: string }[]>`SELECT name FROM skills ORDER BY name`;
-  return { cities: cities.map((c) => c.name), skills: skills.map((s) => s.name) };
-}
-
 // ---------- writing: the volunteer's actions ----------
 
 /**
@@ -346,7 +265,7 @@ export async function volunteerAction(
   userId: number,
   action: string,
   b: Record<string, unknown>,
-): Promise<void> {
+): Promise<ActionResult | void> {
   const [me] = await sql<{ status: Status; password_hash: string }[]>`
     SELECT account_status AS status, password_hash FROM users
     WHERE id = ${userId} AND role = 'volunteer'`;
@@ -381,18 +300,42 @@ export async function volunteerAction(
   }
 }
 
-async function saveSettings(sql: Sql, userId: number, f: Details) {
+/**
+ * Account page. An embedding is set to NULL only when its text really changed:
+ * interests -> interests_embedding; skills or motivation -> help_embedding.
+ * Returns embed: true while any of the two is empty, so the route calls POST /embed.
+ */
+async function saveSettings(sql: Sql, userId: number, f: Details): Promise<ActionResult> {
   const cityId = await findCity(sql, f.city);
   await checkEmailFree(sql, f.email, userId);
+  const before = await skillsOf(sql, userId);
+  const skillsChanged =
+    [...new Set(f.skills)].sort().join("\n") !== before.join("\n");
   await sql`
     UPDATE users SET full_name = ${fullNameOf(f)}, email = ${f.email}, phone = ${f.phone}
     WHERE id = ${userId}`;
+  // In an UPDATE, `interests` and `motivation` on the right side are the OLD values.
   await sql`
     UPDATE volunteers
     SET city_id = ${cityId}, gender = ${f.gender}, birth_year = ${f.birthYear},
-        interests = ${f.interests || null}, motivation = ${f.motivation || null}
+        interests = ${f.interests || null}, motivation = ${f.motivation || null},
+        interests_embedding = CASE WHEN interests IS DISTINCT FROM ${f.interests || null}
+                                   THEN NULL ELSE interests_embedding END,
+        help_embedding = CASE WHEN ${skillsChanged} OR motivation IS DISTINCT FROM ${f.motivation || null}
+                              THEN NULL ELSE help_embedding END
     WHERE user_id = ${userId}`;
-  await saveSkills(sql, userId, f.skills);
+  if (skillsChanged) await saveSkills(sql, userId, f.skills);
+  const [{ empty }] = await sql<{ empty: boolean }[]>`
+    SELECT interests_embedding IS NULL OR help_embedding IS NULL AS empty
+    FROM volunteers WHERE user_id = ${userId}`;
+  return { embed: empty };
+}
+
+async function skillsOf(sql: Sql, userId: number): Promise<string[]> {
+  const rows = await sql<{ name: string }[]>`
+    SELECT s.name FROM volunteer_skills vs JOIN skills s ON s.id = vs.skill_id
+    WHERE vs.volunteer_id = ${userId} ORDER BY s.name`;
+  return rows.map((r) => r.name).sort();
 }
 
 /**
@@ -467,22 +410,6 @@ async function reportVisit(sql: Sql, userId: number, id: number, b: Record<strin
 
 // ---------- small helpers ----------
 
-async function findCity(sql: Sql, name: string): Promise<number> {
-  const [city] = await sql<{ id: number }[]>`SELECT id FROM cities WHERE name = ${name}`;
-  if (!city) throw new Validation("Choose a city from the list.");
-  return city.id;
-}
-
-async function checkEmailFree(sql: Sql, address: string, except = 0) {
-  const [used] = await sql`SELECT 1 FROM users WHERE lower(email) = ${address} AND id <> ${except}`;
-  if (used)
-    throw new Validation(
-      except
-        ? "This email is already in use."
-        : "This email is already registered. Sign in or use a different email.",
-    );
-}
-
 /** Makes volunteer_skills match the chosen names (unknown names are ignored). */
 async function saveSkills(sql: Sql, userId: number, names: string[]) {
   await sql`DELETE FROM volunteer_skills WHERE volunteer_id = ${userId}`;
@@ -490,28 +417,4 @@ async function saveSkills(sql: Sql, userId: number, names: string[]) {
   await sql`
     INSERT INTO volunteer_skills (volunteer_id, skill_id)
     SELECT ${userId}, id FROM skills WHERE name IN ${sql(names)}`;
-}
-
-const fullNameOf = (f: { first: string; last: string }) => `${f.first} ${f.last}`;
-function splitName(full: string): [string, string] {
-  const space = full.indexOf(" ");
-  return space < 0 ? [full, ""] : [full.slice(0, space), full.slice(space + 1)];
-}
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** Our statuses -> his. 'rescheduled' keeps its name; the volunteer sees it as "Rescheduled". */
-function toVisitStatus(status: string): Visit["status"] {
-  switch (status) {
-    case "pending_approval":
-      return "pending";
-    case "open":
-    case "rescheduled":
-    case "confirmed":
-    case "cancelled":
-    case "completed":
-    case "declined":
-      return status;
-    default:
-      return "pending";
-  }
 }

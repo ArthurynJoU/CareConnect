@@ -14,6 +14,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import {
+  ageFrom,
   durationResults,
   fullName,
   impressions,
@@ -496,7 +497,7 @@ export function Review({ v }: { v: Visit }) {
   );
 }
 export function VisitDetails() {
-  const { view, me, keyId, route, run, notify } = useCare();
+  const { view, me, keyId, route } = useCare();
   const v = view.visits.find((v) => v.id === keyId);
   if (!v) return <Missing />;
   const family = me.role === "family",
@@ -549,23 +550,7 @@ export function VisitDetails() {
             <Detail title="Notes for the family">{report.notes}</Detail>
             {!family && <Detail title="Feedback">{report.feedback}</Detail>}
           </div>
-          {family && (
-            <Form
-              submit={async (b) => {
-                if (await run("feedback", { id: v.id, ...b }))
-                  notify("Feedback saved.");
-              }}
-            >
-              <Area
-                name="feedback"
-                label="Feedback for the volunteer"
-                defaultValue={report.feedback}
-              />
-              <div>
-                <Btn type="submit">Save feedback</Btn>
-              </div>
-            </Form>
-          )}
+          {/* Decided: the family only reads the report (no feedback form). */}
         </Card>
       )}
       <Card>
@@ -587,6 +572,9 @@ export function VisitDetails() {
           <Detail title="Meeting point">{v.address}</Detail>
           <Detail title="Description">{v.description}</Detail>
           <Detail title="Skills">{v.skills}</Detail>
+          {family && v.status === "declined" && (
+            <Detail title="Reason from the manager">{v.reason}</Detail>
+          )}
           {manager && <Detail title="Handover notes">{v.handover}</Detail>}
           {volunteer && v.note && (
             <Detail title="Note from the manager">{v.note}</Detail>
@@ -636,6 +624,7 @@ export function VisitDetails() {
         <Card>
           <h2>Profile</h2>
           <div className="details">
+            <Detail title="Age">{ageFrom(p.birthYear)}</Detail>
             {Object.entries(profileFields).map(([field, label]) => (
               <Detail key={field} title={label}>
                 {p[field as keyof typeof profileFields]}

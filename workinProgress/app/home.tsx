@@ -16,10 +16,15 @@ import {
   initials,
   isDue,
   isOpen,
+  isPostgresMember,
   upcoming,
   profileFields,
   activities,
+  ageFrom,
   duration,
+  preferredAges,
+  preferredGenders,
+  relationships,
   type Visit,
   type Recipient,
 } from "@/lib/model";
@@ -33,7 +38,6 @@ import {
   Field,
   Form,
   Link,
-  Names,
   Section,
   Select,
   useCare,
@@ -41,6 +45,7 @@ import {
   Missing,
 } from "./ui";
 import { Visits, Task, when } from "./visits";
+import { PersonFields, SkillChecks, pickSkills } from "./auth";
 
 function Metrics({ items }: { items: [string, number | string][] }) {
   return (
@@ -345,40 +350,10 @@ export function Profile() {
             }
           }}
         >
-          <Card>
-            <Names value={p} />
-            <Field label="City or area" name="area" defaultValue={p?.area} />
-          </Card>
-          <Card>
-            <h2>Emergency contact</h2>
-            <Field
-              label="Full name"
-              name="contact"
-              autoComplete="off"
-              defaultValue={p?.contact || fullName(me)}
-            />
-            <Field
-              label="Phone"
-              type="tel"
-              name="phone"
-              maxLength={30}
-              defaultValue={p?.phone || me.phone}
-            />
-          </Card>
-          <Card>
-            <h2>Visit notes</h2>
-            <p className="muted">
-              Optional. Managers and assigned volunteers can read these notes.
-            </p>
-            {fields.map(([name, label]) => (
-              <Area
-                key={name}
-                name={name}
-                label={label}
-                defaultValue={p?.[name]}
-              />
-            ))}
-          </Card>
+          <PersonFields
+            values={p as Recipient & Record<string, string>}
+            contact={{ name: fullName(me), phone: me.phone }}
+          />
           <div className="actions">
             <Btn type="submit">Save profile</Btn>
             <Link to={p ? "person/" + p.id : "people"} kind="btn secondary">
@@ -416,7 +391,13 @@ export function Profile() {
       <Card>
         <h2>Profile</h2>
         <div className="details">
-          <Detail title="Area">{p.area}</Detail>
+          <Detail title="Age">{ageFrom(p.birthYear)}</Detail>
+          <Detail title={p.city ? "City" : "Area"}>{p.city || p.area}</Detail>
+          {family && p.relationship && (
+            <Detail title="You are his or her">
+              {relationships[p.relationship]}
+            </Detail>
+          )}
           {fields.map(([name, label]) => (
             <Detail key={name} title={label}>
               {p[name]}
@@ -429,6 +410,16 @@ export function Profile() {
               {p.phone}
             </a>
           </Detail>
+          {p.preferredGender && (
+            <Detail title="Preferred volunteer">
+              {p.preferredGender === "any" && p.preferredAge === "any"
+                ? "No preference"
+                : "Gender: " +
+                  preferredGenders[p.preferredGender] +
+                  " · Age: " +
+                  preferredAges[p.preferredAge ?? "any"]}
+            </Detail>
+          )}
         </div>
       </Card>
       <Section title="Volunteers">
@@ -465,9 +456,13 @@ export function Profile() {
 }
 
 type Fields = Record<string, string>;
+/** Statuses that hold the day for a person (one visit per day, F10). */
+const holdsDay = ["pending", "open", "confirmed", "rescheduled", "replacement"];
+const withoutSkills = (f: Fields) =>
+  Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("skill:")));
 export function Request() {
   const {
-    view: { people },
+    view: { people, visits, options },
     me,
     keyId,
     go,
@@ -497,12 +492,36 @@ export function Request() {
     setStep(step);
     window.scrollTo(0, 0);
   };
-  const title =
-    data.activity === "Something else" ? data.custom : data.activity;
+  const title = data.title;
+  const city = p.city || p.area; // from the person's profile, not typed again
+  const skills = pickSkills(data);
   const start = new Date(data.date + "T" + data.time).getTime();
+  // Activities in two groups (activities.for_whom); without PostgreSQL his old list.
+  const groups: [string, string[]][] = options.activities.length
+    ? [
+        ["Help for you", options.activities.filter((a) => a.forWhom === "relative")],
+        ["Time with the person", options.activities.filter((a) => a.forWhom === "person")],
+        ["Other", options.activities.filter((a) => a.forWhom === null)],
+      ].map(([label, list]) => [
+        label as string,
+        (list as typeof options.activities).map((a) => a.name),
+      ])
+    : [["Activity", activities]];
   function details(b: Fields) {
     if (!(new Date(b.date + "T" + b.time).getTime() > Date.now()))
       return notify("Choose a date and time in the future.", true);
+    // One visit per day per person (the server checks again on Submit)
+    const same = visits.find(
+      (v) =>
+        v.recipient === p!.id &&
+        holdsDay.includes(v.status) &&
+        format(v.start, "yyyy-MM-dd") === b.date,
+    );
+    if (same)
+      return notify(
+        `${fullName(p)} already has a visit on this day (“${same.title}”). Only one visit per day is possible, please choose another date.`,
+        true,
+      );
     setData({ ...data, ...b });
     move(3);
   }
@@ -518,9 +537,11 @@ export function Request() {
       description: data.description,
       start,
       minutes: Number(data.minutes),
-      area: data.area,
+      activity: data.activity,
+      area: city,
       address: data.address,
-      skills: data.skills,
+      // PostgreSQL: names for visit_request_skills; his D1 code expects one text
+      skills: isPostgresMember(me) ? skills : skills.join(", "),
     });
     if (result) {
       go("visit/" + result.target);
@@ -545,7 +566,7 @@ export function Request() {
         <Form
           key={step}
           submit={(b) => {
-            setData({ ...data, ...b });
+            setData({ ...withoutSkills(data), ...b });
             move(2);
           }}
         >
@@ -557,7 +578,6 @@ export function Request() {
               setData({
                 ...data,
                 recipient: e.target.value,
-                area: "",
                 address: "",
               })
             }
@@ -568,42 +588,41 @@ export function Request() {
               </option>
             ))}
           </Select>
-          <fieldset className="stack tight">
-            <legend>Activity</legend>
-            {activities.map((a) => (
-              <label
-                key={a}
-                className={"option" + (data.activity === a ? " chosen" : "")}
-              >
-                <strong className="grow">{a}</strong>
-                <input
-                  type="radio"
-                  name="activity"
-                  required
-                  checked={data.activity === a}
-                  value={a}
-                  onChange={() => setData({ ...data, activity: a })}
-                />
-              </label>
-            ))}
-          </fieldset>
-          {data.activity === "Something else" && (
-            <Field
-              name="custom"
-              label="Activity name"
-              defaultValue={data.custom}
-            />
-          )}
+          {groups.map(([label, list]) => (
+            <fieldset className="stack tight" key={label}>
+              <legend>{label}</legend>
+              {list.map((a) => (
+                <label
+                  key={a}
+                  className={"option" + (data.activity === a ? " chosen" : "")}
+                >
+                  <strong className="grow">{a}</strong>
+                  <input
+                    type="radio"
+                    name="activity"
+                    required
+                    checked={data.activity === a}
+                    value={a}
+                    onChange={() => setData({ ...data, activity: a })}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          <Field
+            name="title"
+            label="Title"
+            placeholder="For example: Coffee and a walk with Maria"
+            defaultValue={data.title}
+          />
           <Area
             name="description"
             label="Description (optional)"
             defaultValue={data.description}
           />
-          <Field
-            name="skills"
-            label="Skills (optional)"
-            required={false}
-            defaultValue={data.skills}
+          <SkillChecks
+            legend="Skills that would help (optional)"
+            checked={(s) => data["skill:" + s] === "on"}
           />
           <p className="muted fine">
             Volunteers can see these details. Leave out names and addresses.
@@ -641,15 +660,12 @@ export function Request() {
               max={1440}
               defaultValue={data.minutes || 60}
             />
-            <Field
-              label="City or area"
-              name="area"
-              defaultValue={data.area || p.area}
-            />
+            <Detail title="City">{city}</Detail>
             <Field
               label="Meeting point"
               name="address"
-              hint="Volunteers see the meeting point after accepting."
+              placeholder="Street, number, postcode and city"
+              hint="Full address. Approved volunteers can see it."
               defaultValue={data.address}
             />
           </Card>
@@ -681,10 +697,11 @@ export function Request() {
                 {format(start, "EEE d MMM yyyy, HH:mm")} ·{" "}
                 {duration(Number(data.minutes))}
               </Detail>
-              <Detail title="Area">{data.area}</Detail>
+              <Detail title="Activity">{data.activity}</Detail>
+              <Detail title="City">{city}</Detail>
               <Detail title="Meeting point">{data.address}</Detail>
               <Detail title="Description">{data.description}</Detail>
-              <Detail title="Skills">{data.skills}</Detail>
+              <Detail title="Skills">{skills.join(", ")}</Detail>
             </div>
           </Card>
           <div className="actions">

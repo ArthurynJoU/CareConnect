@@ -7,8 +7,8 @@ import { after, describe, test } from "node:test";
 import postgres from "postgres";
 import { Validation } from "../lib/service";
 import { ZodError } from "zod";
+import { loginPostgres } from "../lib/pg/common";
 import {
-  loginVolunteer,
   registerVolunteer,
   volunteerAction,
   volunteerView,
@@ -104,16 +104,17 @@ describe("volunteers in PostgreSQL", { skip: !db && "DATABASE_URL is not set" },
       assert.deepEqual(view.options.cities, ["Graz", "Linz", "Vienna"]);
 
       await assert.rejects(registerVolunteer(sql, signUp), /already registered/);
-      assert.equal(await loginVolunteer(sql, "TEST.volunteer@example.com", "careconnect123"), id);
-      await assert.rejects(loginVolunteer(sql, signUp.email, "wrong-password"), Validation);
-      assert.equal(await loginVolunteer(sql, "nobody@example.com", "careconnect123"), undefined);
+      assert.equal((await loginPostgres(sql, "TEST.volunteer@example.com", "careconnect123"))?.id, id);
+      await assert.rejects(loginPostgres(sql, signUp.email, "wrong-password"), Validation);
+      assert.equal((await loginPostgres(sql, "nobody@example.com", "careconnect123"))?.id, undefined);
     });
   });
 
-  test("seed users share the test password; managers do not log in here yet", async () => {
+  test("seed users share the test password; relatives log in too, managers not yet", async () => {
     await inRollback(async (sql) => {
-      assert.ok(await loginVolunteer(sql, "jonas.bauer@example.com", "careconnect123"));
-      assert.equal(await loginVolunteer(sql, "katrin.lehner@example.com", "careconnect123"), undefined);
+      assert.ok((await loginPostgres(sql, "jonas.bauer@example.com", "careconnect123"))?.id);
+      assert.equal((await loginPostgres(sql, "claudia.schwarz@example.com", "careconnect123"))?.role, "relative");
+      assert.equal(await loginPostgres(sql, "katrin.lehner@example.com", "careconnect123"), undefined);
     });
   });
 
@@ -131,7 +132,28 @@ describe("volunteers in PostgreSQL", { skip: !db && "DATABASE_URL is not set" },
       assert.equal(me.city, "Graz");
       assert.deepEqual(me.skillList, ["Music"]);
       await volunteerAction(sql, f.userId, "password", { current: "careconnect123", password: "new-password-1" });
-      assert.equal(await loginVolunteer(sql, signUp.email, "new-password-1"), f.userId);
+      assert.equal((await loginPostgres(sql, signUp.email, "new-password-1"))?.id, f.userId);
+    });
+  });
+
+  test("account settings empty an embedding only when its text changes", async () => {
+    await inRollback(async (sql) => {
+      const f = await fixture(sql);
+      const fake = sql`array_fill(0.1::real, ARRAY[768])::vector`;
+      await sql`UPDATE volunteers SET interests_embedding = ${fake}, help_embedding = ${fake}
+                WHERE user_id = ${f.userId}`;
+      const empty = async () =>
+        (await sql`SELECT interests_embedding IS NULL AS i, help_embedding IS NULL AS h
+                   FROM volunteers WHERE user_id = ${f.userId}`)[0];
+      // Nothing that feeds an embedding changed (only the city)
+      assert.deepEqual(await volunteerAction(sql, f.userId, "settings", { ...signUp, city: "Graz" }), { embed: false });
+      assert.deepEqual({ ...(await empty()) }, { i: false, h: false });
+      // Skills changed: only help_embedding is emptied
+      assert.deepEqual(await volunteerAction(sql, f.userId, "settings", { ...signUp, skills: ["Music"] }), { embed: true });
+      assert.deepEqual({ ...(await empty()) }, { i: false, h: true });
+      // Interests changed: interests_embedding is emptied
+      await volunteerAction(sql, f.userId, "settings", { ...signUp, skills: ["Music"], interests: "Chess" });
+      assert.deepEqual({ ...(await empty()) }, { i: true, h: true });
     });
   });
 

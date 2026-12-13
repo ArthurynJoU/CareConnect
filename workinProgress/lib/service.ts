@@ -92,6 +92,7 @@ const recipient = z.object({
   help: note,
   avoid: note,
   interests: note,
+  mustKnow: note,
 });
 const request = z.object({
   recipient: short,

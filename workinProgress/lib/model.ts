@@ -27,7 +27,7 @@ export type Member = Person & {
   /** Hours counted (volunteer_stats.hours_counted) */
   hours?: number;
 };
-/** Volunteers stored in PostgreSQL have ids like "pg:4" (users.id 4). */
+/** Volunteers and relatives stored in PostgreSQL have ids like "pg:4" (users.id 4). */
 export const isPostgresMember = (m: Pick<Member, "id">) => m.id.startsWith("pg:");
 export const genders = { female: "Female", male: "Male", other: "Other" };
 export type Gender = keyof typeof genders;
@@ -36,8 +36,34 @@ export const profileFields = {
   routine: "Daily routine",
   help: "What helps",
   avoid: "What to avoid",
-  interests: "Interests",
+  interests: "Topics they enjoy", // care_recipients.topics_enjoyed
+  mustKnow: "Anything a volunteer must know?", // care_recipients.must_know
 };
+/** care_recipient_relatives.relationship ("You are his or her") */
+export const relationships = {
+  son: "Son",
+  daughter: "Daughter",
+  spouse: "Spouse",
+  grandchild: "Grandchild",
+  other: "Other",
+};
+export type Relationship = keyof typeof relationships;
+/** care_recipients.preferred_volunteer_gender */
+export const preferredGenders = {
+  any: "No preference",
+  female: "Female",
+  male: "Male",
+};
+/** care_recipients.preferred_volunteer_age */
+export const preferredAges = {
+  any: "No preference",
+  under_30: "Under 30",
+  "30_to_60": "30 to 60",
+  over_60: "Over 60",
+};
+/** Age from the birth year only (the exact birthday is not stored). */
+export const ageFrom = (birthYear?: number) =>
+  birthYear ? new Date().getFullYear() - birthYear : undefined;
 export type Recipient = Person &
   Record<keyof typeof profileFields, string> & {
     id: string;
@@ -45,6 +71,12 @@ export type Recipient = Person &
     area: string;
     contact: string;
     phone: string;
+    // People stored in PostgreSQL (care_recipients, care_recipient_relatives) also have these:
+    city?: string;
+    birthYear?: number;
+    relationship?: Relationship;
+    preferredGender?: keyof typeof preferredGenders;
+    preferredAge?: keyof typeof preferredAges;
   };
 export const statuses = {
   pending: "Pending approval",
@@ -124,8 +156,13 @@ export type View = {
   guides: Guide[];
   messages: Message[];
   office: Office;
-  /** Choices for the City and Skills fields, from the cities and skills tables */
-  options: { cities: string[]; skills: string[] };
+  /** Choices for the City, Skills and Activity fields, from the cities, skills and activities tables */
+  options: {
+    cities: string[];
+    skills: string[];
+    /** forWhom: "relative" = help for the family, "person" = time with the person, null = Something else */
+    activities: { name: string; forWhom: "relative" | "person" | null }[];
+  };
 };
 export const emptyView: View = {
   me: null,
@@ -135,7 +172,7 @@ export const emptyView: View = {
   guides: [],
   messages: [],
   office: { address: "", hours: "", phone: "", email: "" },
-  options: { cities: [], skills: [] },
+  options: { cities: [], skills: [], activities: [] },
 };
 export function duration(minutes: number) {
   const h = Math.floor(minutes / 60),
@@ -155,7 +192,9 @@ export function isOpen(v: Visit) {
 }
 export function upcoming(v: Visit) {
   return (
-    ["open", "confirmed", "pending", "replacement"].includes(v.status) &&
+    ["open", "confirmed", "pending", "replacement", "rescheduled"].includes(
+      v.status,
+    ) &&
     v.start + v.minutes * 60000 > Date.now()
   );
 }
