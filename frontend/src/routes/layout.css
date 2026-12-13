@@ -2,6 +2,13 @@
 @plugin '@tailwindcss/typography';
 
 /*
+ * `sidebar-collapsed:` applies when <html data-sidebar="collapsed"> (the narrow, icon-only sidebar).
+ * The attribute is set from localStorage by a small script in app.html before the page is shown,
+ * so the sidebar never appears wide first and then jumps.
+ */
+@custom-variant sidebar-collapsed (&:where([data-sidebar='collapsed'] *));
+
+/*
  * CareConnect design tokens, from the Figma library collection "CareConnect tokens".
  * Sizes are 1:1 with the design: 24px is the smallest text, controls are 60px tall.
  *

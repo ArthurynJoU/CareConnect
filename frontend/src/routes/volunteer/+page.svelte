@@ -1,5 +1,5 @@
 <!--
-	Volunteer dashboard (Figma: Desktop / 01 Volunteer Dashboard). UI only; data is mocked in +page.ts.
+	Volunteer dashboard (Figma: Desktop / 01 Volunteer Dashboard). Data comes from +page.server.ts.
 	Sections respond to the width of <main> (container queries), which changes when the sidebar appears.
 -->
 <script lang="ts">
@@ -59,23 +59,25 @@
 		</ul>
 	</section>
 
-	<section aria-labelledby="suggested-heading" class="flex flex-col gap-4">
-		<h2 id="suggested-heading" class="text-h2">Suggested for you</h2>
-		<TaskCard
-			{...data.suggestion}
-			href={resolve('/volunteer/tasks/[id]', { id: data.suggestion.id })}
-		/>
-		<!-- Accept posts to the task page's accept action (sends the demo SMS, opens the visit). -->
-		<form
-			method="POST"
-			action="{resolve('/volunteer/tasks/[id]', { id: data.suggestion.id })}?/accept"
-			use:enhance
-			class="flex flex-col gap-4 @lg:flex-row"
-		>
-			<Button type="submit" class="@max-lg:w-full">Accept</Button>
-			<Button variant="secondary" class="@max-lg:w-full">Decline</Button>
-		</form>
-	</section>
+	{#if data.suggestion}
+		<section aria-labelledby="suggested-heading" class="flex flex-col gap-4">
+			<h2 id="suggested-heading" class="text-h2">Suggested for you</h2>
+			<TaskCard
+				{...data.suggestion}
+				href={resolve('/volunteer/tasks/[id]', { id: data.suggestion.id })}
+			/>
+			<!-- Accept posts to the task page's accept action (sends the demo SMS, opens the visit). -->
+			<form
+				method="POST"
+				action="{resolve('/volunteer/tasks/[id]', { id: data.suggestion.id })}?/accept"
+				use:enhance
+				class="flex flex-col gap-4 @lg:flex-row"
+			>
+				<Button type="submit" class="@max-lg:w-full">Accept</Button>
+				<Button variant="secondary" class="@max-lg:w-full">Decline</Button>
+			</form>
+		</section>
+	{/if}
 
 	<section aria-labelledby="visits-heading" class="flex flex-col gap-4">
 		<div class="flex flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between">

@@ -17,7 +17,7 @@ npm run lint      # prettier --check . && eslint .
 npm run format    # prettier --write .
 ```
 
-There is no test runner yet. Add one (e.g. `npx sv add vitest` or `playwright`) before writing tests. `npx sv add` lists the other integrations.
+`npm run test` runs Vitest (`*.test.ts` under `src/`, Node environment). The server tests in `src/lib/server/` need the local database (`backend/docker-compose.yml`, `DATABASE_URL` in `.env`) and run each test in a transaction that is rolled back. `npx sv add` lists other integrations (e.g. `playwright`).
 
 `.npmrc` sets `engine-strict=true`, so installs fail on an unsupported Node version.
 
@@ -43,7 +43,8 @@ There is no test runner yet. Add one (e.g. `npx sv add vitest` or `playwright`) 
 ## Pages
 
 - Figma has desktop (1440) and mobile (390) frames per screen; layout between them is ours to decide. Pages build mobile-first and switch with `md:`/`lg:`; sections inside a page use container queries (`@container` on `<main>`, then `@lg:`, `@2xl:`…), because the sidebar changes the space they get.
-- Each area has a layout with its navigation: `src/routes/volunteer/+layout.svelte` holds the header, the sidebar (from `lg`) and the bottom tab bar (below `lg`). Data is mocked in `+layout.ts` / `+page.ts` until there is a backend; `[id]` routes look the id up in an inline map and `error(404)` otherwise. Buttons without a backend action (Accept, Send report) just navigate to the next screen so the flow can be clicked through.
+- Each area has a layout with its navigation: `src/routes/volunteer/+layout.svelte` holds the header, the sidebar (from `lg`) and the bottom tab bar (below `lg`). Volunteer pages load from PostgreSQL in `+layout.server.ts` / `+page.server.ts` through `src/lib/server/volunteer.ts` (SQL with the `postgres` package; `db.ts` holds the connection, `format.ts` turns dates into page text in Vienna time). No login yet: the current volunteer comes from `DEMO_VOLUNTEER_EMAIL` (`demo-volunteer.ts`). `[id]` routes use the database id and `error(404)` when it is not found or not the volunteer's. Accept, Decline and Send report are not connected yet: Accept still uses the old mock list in `tasks/[id]/tasks.ts`, and Send report just navigates. Guidelines are still mocked in `+page.ts`. Filters live in the URL and are read on the server (`src/lib/server/filters.ts`): each filter is a `<form method="GET">` that submits itself on change (`data-sveltekit-keepfocus`, a `<noscript>` button without JS); wrong values fall back to the defaults. Volunteers may take requests in any city.
+- The desktop sidebar can collapse to icons: `<html data-sidebar="collapsed">`, set before paint from `localStorage` (`careconnect-sidebar`) by the script in `app.html`, and styled with the `sidebar-collapsed:` variant from `layout.css`. Sidebar items use `NavItem collapsible icon={…} label="…"` (aria-label and a hover/focus tooltip).
 - Check new pages at 390, 768, 1024 and 1440 for horizontal overflow; the 24px type leaves little room.
 
 ## Code style

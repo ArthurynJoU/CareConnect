@@ -115,6 +115,21 @@
 				<NavItem href={here} variant="tab" active={false}>Tasks</NavItem>
 				<NavItem href={here} variant="tab" icon={Home} active={false}>Visits</NavItem>
 			</nav>
+			<nav aria-label="Collapsible sidebar example" class="flex w-full max-w-73 flex-col gap-1">
+				<NavItem href={here} active collapsible icon={Home} label="Dashboard">Dashboard</NavItem>
+				<NavItem href={here} active={false} collapsible icon={Phone} label="My Visits">
+					My Visits
+				</NavItem>
+			</nav>
+			<!-- The same items as in the narrow sidebar: hover or tab to them for the tooltip. -->
+			<div data-sidebar="collapsed">
+				<nav aria-label="Collapsed sidebar example" class="flex w-18 flex-col gap-1">
+					<NavItem href={here} active collapsible icon={Home} label="Dashboard">Dashboard</NavItem>
+					<NavItem href={here} active={false} collapsible icon={Phone} label="My Visits">
+						My Visits
+					</NavItem>
+				</nav>
+			</div>
 		</div>
 	</section>
 

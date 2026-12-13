@@ -10,5 +10,18 @@ export const variables = defineEnvVars({
 	},
 	SMS_GATEWAY_USER: { schema: optional, description: 'SMS Gateway username' },
 	SMS_GATEWAY_PASSWORD: { schema: optional, description: 'SMS Gateway password' },
-	SMS_TO: { schema: optional, description: 'Number that receives the SMS, e.g. +43...' }
+	SMS_TO: { schema: optional, description: 'Number that receives the SMS, e.g. +43...' },
+
+	// Optional here so pages without data (and a deploy without a database) still start;
+	// #lib/server/db.ts gives a clear error when a page needs the database and this is missing.
+	DATABASE_URL: {
+		schema: optional,
+		description:
+			'PostgreSQL address, e.g. postgres://careconnect:careconnect@localhost:5432/careconnect'
+	},
+	// No login yet: the volunteer pages show this volunteer.
+	DEMO_VOLUNTEER_EMAIL: {
+		schema: (value: string | undefined) => value || 'jonas.bauer@example.com',
+		description: 'E-mail of the volunteer the volunteer pages show (default: Jonas Bauer)'
+	}
 });
