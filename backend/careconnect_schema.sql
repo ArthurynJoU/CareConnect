@@ -58,12 +58,13 @@ CREATE TABLE volunteers (
                             gender                     TEXT NOT NULL
                                 CHECK (gender IN ('female', 'male', 'other')),   -- F5: some people accept only a certain gender
                             birth_year                 INT NOT NULL CHECK (birth_year BETWEEN 1900 AND 2100),   -- F5: age group
-                            interests                  TEXT,                 -- hobbies and topics to talk about; compared with topics_enjoyed
+                            interests                  TEXT,                 -- hobbies and topics to talk about; compared with topics_enjoyed (via interests_embedding)
                             motivation                 TEXT,                 -- "Why do you want to help?", optional
                             notify_sms_day_before      BOOLEAN NOT NULL DEFAULT TRUE,
                             notify_email_visit_changed BOOLEAN NOT NULL DEFAULT TRUE,
                             notify_email_open_requests BOOLEAN NOT NULL DEFAULT FALSE,
-                            embedding                  vector(768)           -- empty until the model runs
+                            interests_embedding        vector(768),          -- from interests; compared with care_recipients.interests_embedding
+                            help_embedding             vector(768)           -- from skill names + motivation; both empty until the model runs
 );
 
 -- 6. List of skills
@@ -100,7 +101,7 @@ CREATE TABLE care_recipients (
                                  about           TEXT,                 -- "About him"
                                  daily_routine   TEXT,
                                  what_helps      TEXT,
-                                 triggers        TEXT,                 -- "Please avoid": must NOT go into the embedding text
+                                 triggers        TEXT,                 -- "Please avoid": must NOT go into any embedding text
                                  topics_enjoyed  TEXT,                 -- "Topics he enjoys"
                                  must_know       TEXT,                 -- "Anything a volunteer must know?"
                                  preferred_volunteer_gender TEXT NOT NULL DEFAULT 'any'   -- F5
@@ -109,7 +110,7 @@ CREATE TABLE care_recipients (
                                      CHECK (preferred_volunteer_age IN ('under_30', '30_to_60', 'over_60', 'any')),
                                  emergency_name  TEXT NOT NULL,
                                  emergency_phone TEXT NOT NULL,
-                                 embedding       vector(768),          -- built from about, what_helps, topics_enjoyed, must_know
+                                 interests_embedding vector(768),      -- from topics_enjoyed only
                                  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
