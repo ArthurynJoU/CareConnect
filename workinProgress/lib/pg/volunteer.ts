@@ -3,7 +3,6 @@
 // A volunteer is a row in `users` + `volunteers`; the app gives them the id "pg:<users.id>".
 // Shared parts (ids, form rules, login, helpers) are in ./common.ts.
 import { z } from "zod";
-import { Validation } from "../service";
 import {
   durationResults,
   genders,
@@ -15,6 +14,7 @@ import {
   type Visit,
 } from "../model";
 import { makePasswordHash, verifyPassword } from "./password";
+import { acceptedText } from "./sms";
 import {
   birthYear,
   capitalize,
@@ -38,6 +38,7 @@ import {
   visitId,
   type ActionResult,
   type Sql,
+  Validation,
 } from "./common";
 
 export { memberId, userIdOf, type Sql } from "./common";
@@ -110,8 +111,8 @@ type VisitRow = {
 };
 
 /**
- * Builds the same `View` object the D1 code builds, so his pages work unchanged.
- * `base` gives the parts that are not volunteer data (office details from D1).
+ * Builds the `View` object his pages use, so they work unchanged.
+ * `base` gives the parts that are not volunteer data (the office details).
  */
 export async function volunteerView(
   sql: Sql,
@@ -196,7 +197,6 @@ export async function volunteerView(
     visits,
     members: [],
     guides: await readGuides(sql),
-    messages: [],
     office: base.office,
     options: await readOptions(sql),
   };
@@ -343,7 +343,7 @@ async function skillsOf(sql: Sql, userId: number): Promise<string[]> {
  * F10: at most one confirmed visit per day (Vienna time) per volunteer. The database also has a
  * unique index for this (one_visit_per_day_per_volunteer); the check here gives a clear message.
  */
-async function acceptVisit(sql: Sql, userId: number, id: number) {
+async function acceptVisit(sql: Sql, userId: number, id: number): Promise<ActionResult> {
   const [sameDay] = await sql<{ title: string }[]>`
     SELECT other.title
     FROM visit_requests r
@@ -356,11 +356,15 @@ async function acceptVisit(sql: Sql, userId: number, id: number) {
     throw new Validation(
       `You already have a visit on this day (“${sameDay.title}”). You can accept one visit per day.`,
     );
-  const taken = await sql`
-    UPDATE visit_requests SET status = 'confirmed', volunteer_id = ${userId}
-    WHERE id = ${id} AND status IN ('open', 'rescheduled') AND starts_at > now()
-    RETURNING id`;
-  if (!taken.length) throw new Validation("This visit is no longer available.");
+  const [taken] = await sql<{ title: string; starts_at: Date; name: string }[]>`
+    UPDATE visit_requests r SET status = 'confirmed', volunteer_id = ${userId}
+    FROM users u
+    WHERE r.id = ${id} AND r.status IN ('open', 'rescheduled') AND r.starts_at > now()
+      AND u.id = ${userId}
+    RETURNING r.title, r.starts_at, u.full_name AS name`;
+  if (!taken) throw new Validation("This visit is no longer available.");
+  // The route sends this SMS after the commit (only to SMS_TO from .env).
+  return { sms: acceptedText(taken.name, taken.title, taken.starts_at) };
 }
 
 /**

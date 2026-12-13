@@ -6,7 +6,7 @@
 // request opens one connection, runs its queries and closes it again: no shared pool here.
 import { env } from "cloudflare:workers";
 import postgres from "postgres";
-import { Validation } from "../service";
+import { Validation } from "./common";
 
 export const hasDatabase = () => Boolean(env.DATABASE_URL);
 

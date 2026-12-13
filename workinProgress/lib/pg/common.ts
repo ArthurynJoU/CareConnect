@@ -4,14 +4,17 @@
 // connection, the tests pass a transaction that is rolled back at the end.
 import type postgres from "postgres";
 import { z } from "zod";
-import { Validation } from "../service";
 import type { Recipient, View, Visit } from "../model";
 import { verifyPassword } from "./password";
 
 export type Sql = postgres.ISql;
 
+/** An error whose message is shown to the user (answered with status 400). */
+export class Validation extends Error {}
+
 /** What an action tells the route: run POST /embed afterwards, and which page to open. */
-export type ActionResult = { embed?: boolean; target?: string };
+/** What an action asks the route to do after the commit. sms: text for SMS_TO (lib/pg/sms.ts). */
+export type ActionResult = { embed?: boolean; target?: string; sms?: string };
 
 export type PgRole = "volunteer" | "relative" | "manager";
 
@@ -28,7 +31,7 @@ export function recipientIdOf(key: unknown): number | null {
   return match ? Number(match[1]) : null;
 }
 
-// ---------- form rules (the same as in lib/service.ts) ----------
+// ---------- form rules ----------
 export const short = z.string().trim().min(1, "Fill in all required fields.").max(160);
 export const note = z.string().trim().max(2500).default("");
 export const email = z

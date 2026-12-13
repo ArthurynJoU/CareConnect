@@ -3,7 +3,6 @@
 // A relative is a row in `users` (role 'relative', approved at once) + `relatives`.
 // Their people are care_recipients linked through care_recipient_relatives.
 import { z } from "zod";
-import { Validation } from "../service";
 import {
   preferredAges,
   preferredGenders,
@@ -39,6 +38,7 @@ import {
   visitId,
   type ActionResult,
   type Sql,
+  Validation,
 } from "./common";
 
 // ---------- form rules ----------
@@ -202,7 +202,7 @@ export async function relativeView(
       : undefined,
   }));
 
-  // Names of the volunteers of these visits (only the name, as in his D1 view)
+  // Names of the volunteers of these visits (only the name)
   const volunteerIds = [...new Set(rows.flatMap((r) => (r.volunteer_id ? [r.volunteer_id] : [])))];
   const volunteers = volunteerIds.length
     ? await sql<{ id: number; full_name: string }[]>`
@@ -230,7 +230,6 @@ export async function relativeView(
     visits,
     members,
     guides: await readGuides(sql),
-    messages: [],
     office: base.office,
     options: await readOptions(sql),
   };

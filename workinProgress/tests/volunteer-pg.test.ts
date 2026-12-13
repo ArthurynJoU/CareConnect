@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import postgres from "postgres";
-import { Validation } from "../lib/service";
+import { Validation } from "../lib/pg/common";
 import { ZodError } from "zod";
 import { loginPostgres } from "../lib/pg/common";
 import {

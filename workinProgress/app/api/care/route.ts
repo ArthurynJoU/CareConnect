@@ -1,20 +1,14 @@
-import { eq, and } from "drizzle-orm";
-import { getDb } from "@/db";
-import { workspaces } from "@/db/schema";
-import { initial, digest, Validation, type Records } from "@/lib/service";
 import { emptyView, officeDetails, type View } from "@/lib/model";
 import { z } from "zod";
-import { getChatGPTUser } from "../../chatgpt-auth";
 import { env } from "cloudflare:workers";
 import { hasDatabase, withSql } from "@/lib/pg/client";
-import { sessionUser, startSession } from "@/lib/pg/session";
+import { endSession, SESSION_DAYS, sessionUser, startSession } from "@/lib/pg/session";
 import {
   loginPostgres,
-  memberId,
   readGuides,
   readOptions,
   roleOf,
-  userIdOf,
+  Validation,
   type ActionResult,
   type Sql,
 } from "@/lib/pg/common";
@@ -27,9 +21,9 @@ import {
   registerManager,
 } from "@/lib/pg/manager";
 import { refreshEmbeddings } from "@/lib/pg/embed";
+import { sendSms } from "@/lib/pg/sms";
 
-// All accounts and data are in PostgreSQL. D1 keeps only the sessions (TEMPORARY, until the
-// sessions table exists): records.sessions with user = "pg:<users.id>".
+// All accounts, data and login sessions are in PostgreSQL (backend/careconnect_schema.sql).
 
 export const dynamic = "force-dynamic";
 const response = (body: unknown, status = 200) =>
@@ -89,23 +83,12 @@ async function signedOutView(): Promise<View> {
 
 async function handle(req: Request) {
   try {
-    const owner =
-      (await getChatGPTUser())?.userId ||
-      (process.env.NODE_ENV === "development" ? "local-development" : null);
-    if (!owner)
-      return response({ error: "Sign in to the private site first." }, 401);
     const token =
       req.headers.get("cookie")?.match(/(?:^|;\s*)care_session=([^;]+)/)?.[1] ||
       "";
-    const hash = await digest(token);
-    const db = getDb();
-    const row = await db
-      .select()
-      .from(workspaces)
-      .where(eq(workspaces.owner, owner))
-      .get();
-    const records: Records = row ? JSON.parse(row.records) : initial();
-    const pgUser = userIdOf(sessionUser(records, hash) ?? "");
+    const pgUser = hasDatabase()
+      ? await withSql((sql) => sessionUser(sql, token))
+      : undefined;
 
     /** The view for a signed-in user; if the user row is gone, the signed-out view. */
     const pgView = async (userId: number) =>
@@ -126,29 +109,6 @@ async function handle(req: Request) {
       .object({ action: z.string(), body: z.record(z.unknown()) })
       .parse(JSON.parse(data));
 
-    /** Saves the sessions to D1. False if someone changed them meanwhile. */
-    async function save() {
-      const payload = JSON.stringify(records);
-      const changed = row
-        ? await db
-            .update(workspaces)
-            .set({ records: payload, revision: row.revision + 1 })
-            .where(
-              and(
-                eq(workspaces.owner, owner!),
-                eq(workspaces.revision, row.revision),
-              ),
-            )
-            .returning({ revision: workspaces.revision })
-        : await db
-            .insert(workspaces)
-            .values({ owner: owner!, records: payload })
-            .onConflictDoNothing()
-            .returning({ revision: workspaces.revision });
-      return changed.length > 0;
-    }
-    const conflict = () =>
-      response({ error: "This record changed. Refresh and try again." }, 409);
     function withCookie(res: Response, session: string | undefined) {
       const secure = process.env.NODE_ENV === "development" ? "" : "; Secure";
       res.headers.set(
@@ -156,17 +116,14 @@ async function handle(req: Request) {
         "care_session=" +
           (session || "") +
           "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" +
-          (session ? 604800 : 0) +
+          (session ? SESSION_DAYS * 86400 : 0) +
           secure,
       );
       return res;
     }
 
     if (action === "logout") {
-      records.sessions = records.sessions.filter(
-        (s) => s.hash !== hash && s.expires > Date.now(),
-      );
-      if (!(await save())) return conflict();
+      await withSql((sql) => endSession(sql, token));
       return withCookie(response({ view: await signedOutView() }), undefined);
     }
 
@@ -190,10 +147,10 @@ async function handle(req: Request) {
       } else throw new Validation("Choose a role.");
     }
     if (newUser) {
+      const userId = newUser;
       if (runEmbed) await embed();
-      const session = await startSession(records, memberId(newUser), hash);
-      if (!(await save())) return conflict();
-      return withCookie(response({ view: await pgView(newUser) }), session);
+      const session = await withSql((sql) => startSession(sql, userId, token));
+      return withCookie(response({ view: await pgView(userId) }), session);
     }
 
     if (!pgUser) throw new Validation("Sign in to continue.");
@@ -210,7 +167,9 @@ async function handle(req: Request) {
     const result = await withSql((sql) =>
       sql.begin((tx) => postgresAction(tx, pgUser, action, body)),
     );
-    if (result?.embed) await embed(); // after the commit
+    // After the commit, so they only happen when the change is really saved:
+    if (result?.embed) await embed();
+    if (result?.sms) await sendSms(result.sms, env);
     return response({ view: await pgView(pgUser), target: result?.target });
   } catch (e) {
     if (e instanceof Validation) return response({ error: e.message }, 400);

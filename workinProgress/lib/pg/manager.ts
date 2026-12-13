@@ -4,7 +4,6 @@
 // and recipient profiles from THEIR OWN cities (manager_cities). Pending managers have no city
 // yet: only managers with can_approve_managers see them, and approving one assigns cities.
 import { z } from "zod";
-import { Validation } from "../service";
 import {
   type DurationResult,
   type Gender,
@@ -33,6 +32,7 @@ import {
   visitId,
   type ActionResult,
   type Sql,
+  Validation,
 } from "./common";
 import { fetchRecommendations } from "./recommender";
 
@@ -149,7 +149,7 @@ export async function managerView(
     canApproveManagers: me.can_approve,
   };
   const common = { guides: await readGuides(sql), options: await readOptions(sql) };
-  const empty = { me: member, people: [], visits: [], members: [], messages: [], office: base.office };
+  const empty = { me: member, people: [], visits: [], members: [], office: base.office };
   // A pending or declined manager sees only the "waiting for approval" page.
   if (me.status !== "approved") return { ...empty, ...common };
 
@@ -271,7 +271,7 @@ export async function managerView(
     }
   }
 
-  return { me: member, people, visits, members, messages: [], office: base.office, ...common };
+  return { me: member, people, visits, members, office: base.office, ...common };
 }
 
 // ---------- the recommender (outside a transaction: it may take a few seconds) ----------

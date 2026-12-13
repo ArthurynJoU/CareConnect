@@ -129,7 +129,7 @@ export type Visit = {
   note?: string;
   report?: {
     impression: string;
-    /** Time spent (older reports kept in D1) */
+    /** Time spent in minutes (not stored in PostgreSQL, which keeps `duration`) */
     minutes?: number;
     /** As planned, shorter or longer (reports in PostgreSQL) */
     duration?: DurationResult;
@@ -139,14 +139,6 @@ export type Visit = {
   };
 };
 export type Guide = { id: string; title: string; body: string };
-export type Message = {
-  id: string;
-  name: string;
-  email: string;
-  body: string;
-  time: number;
-  read: boolean;
-};
 export type Office = {
   address: string;
   hours: string;
@@ -181,7 +173,6 @@ export type View = {
   members: Member[];
   visits: Visit[];
   guides: Guide[];
-  messages: Message[];
   office: Office;
   /** Choices for the City, Skills and Activity fields, from the cities, skills and activities tables */
   options: {
@@ -197,7 +188,6 @@ export const emptyView: View = {
   members: [],
   visits: [],
   guides: [],
-  messages: [],
   office: { address: "", hours: "", phone: "", email: "" },
   options: { cities: [], skills: [], activities: [] },
 };
@@ -225,35 +215,3 @@ export function upcoming(v: Visit) {
     v.start + v.minutes * 60000 > Date.now()
   );
 }
-export const defaultGuides: Guide[] = [
-  {
-    id: "contact",
-    title: "Emergency contacts",
-    body: "Open Emergency contact for local emergency numbers and the contacts for your scheduled visits.",
-  },
-  {
-    id: "before",
-    title: "Before a visit",
-    body: "Check the time and meeting point. Read the person’s profile, including their routine and preferences.",
-  },
-  {
-    id: "during",
-    title: "During a visit",
-    body: "Introduce yourself and ask what the person would like to do. Give them time to respond. Respect their choice if they want to stop.",
-  },
-  {
-    id: "privacy",
-    title: "Privacy",
-    body: "Keep names, addresses and visit notes private. Ask permission before taking photos.",
-  },
-  {
-    id: "cancel",
-    title: "If you can’t attend",
-    body: "Open My visits, select the visit and choose Cancel visit. Add any notes the next volunteer will need.",
-  },
-  {
-    id: "report",
-    title: "After a visit",
-    body: "Open the visit and submit a report. Include the time you spent together and a short note for the family.",
-  },
-];

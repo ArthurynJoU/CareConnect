@@ -302,6 +302,17 @@ INSERT INTO guidelines (title, body, sort_order) VALUES
                                                       6);
 
 
+-- 18. Login sessions (the app's "care_session" cookie)
+--     Only a SHA-256 hash of the cookie value is stored, never the value itself.
+--     A session lasts 7 days; deleting a user deletes their sessions.
+CREATE TABLE sessions (
+                          token_hash TEXT        PRIMARY KEY,
+                          user_id    BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                          expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX sessions_user_id ON sessions (user_id);
+
+
 
 -- =====================================================================
 -- PART 2. TEST DATA (personas + made-up people, all fake)

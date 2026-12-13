@@ -541,7 +541,7 @@ export function Request() {
       activity: data.activity,
       area: city,
       address: data.address,
-      // PostgreSQL: names for visit_request_skills; his D1 code expects one text
+      // PostgreSQL: a list of names for visit_request_skills
       skills: isPostgresMember(me) ? skills : skills.join(", "),
     });
     if (result) {

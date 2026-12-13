@@ -42,9 +42,8 @@ export function Privacy() {
           family, managers and the assigned volunteer can see the full profile
           and meeting point during a confirmed visit.
         </Detail>
-        <Detail title="Reports and messages">
-          Families and managers can read visit reports. Managers can read
-          messages sent through the contact form.
+        <Detail title="Reports">
+          Families and managers can read visit reports.
         </Detail>
         <Detail title="Account controls">
           Open Account to change your details, download your records or delete
