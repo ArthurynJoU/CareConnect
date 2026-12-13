@@ -255,12 +255,14 @@ SELECT
     COUNT(*) FILTER (WHERE vr.status = 'confirmed'
                        AND vr.starts_at > now())                      AS upcoming_visits,
     COUNT(*) FILTER (WHERE vr.status = 'completed')                   AS completed_visits,
-    COALESCE(SUM(vr.duration_minutes) FILTER (WHERE vr.status = 'completed'), 0)
+    COALESCE(SUM(vr.duration_minutes) FILTER (WHERE vr.status = 'completed'
+                                                AND rep.id IS NOT NULL), 0)
         / 60.0                                                        AS hours_counted,
     MIN(vr.starts_at) FILTER (WHERE vr.status = 'completed')          AS first_visit_at
 FROM volunteers v
          JOIN users u                ON u.id = v.user_id
          LEFT JOIN visit_requests vr ON vr.volunteer_id = v.user_id
+         LEFT JOIN visit_reports rep ON rep.visit_request_id = vr.id
 GROUP BY v.user_id, u.created_at;
 
 -- 17. Guidelines page (managers edit the texts in the app)
