@@ -82,12 +82,23 @@ def fill_column(conn, model, table, key, column, select_sql):
     return updated, skipped
 
 
+def connect(**kwargs):
+    """Open a connection to DATABASE_URL with pgvector types registered."""
+    conn = psycopg.connect(DATABASE_URL, **kwargs)
+    register_vector(conn)
+    return conn
+
+
+def load_model():
+    """Load the embedding model (downloaded on the first run)."""
+    return SentenceTransformer(MODEL_NAME, trust_remote_code=True)
+
+
 def main():
-    model = SentenceTransformer(MODEL_NAME, trust_remote_code=True)
+    model = load_model()
 
     # One transaction: if anything fails, nothing is written
-    with psycopg.connect(DATABASE_URL) as conn:
-        register_vector(conn)
+    with connect() as conn:
         results = [
             (f"{table}.{column}", fill_column(conn, model, table, key, column, sql))
             for table, key, column, sql in JOBS
