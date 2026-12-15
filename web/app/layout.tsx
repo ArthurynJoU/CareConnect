@@ -11,7 +11,13 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <noscript>
+          <style>{".starting { display: none; }"}</style>
+          <p style={{ padding: 20 }}>CareConnect needs JavaScript. Please turn it on in your browser.</p>
+        </noscript>
+        {children}
+      </body>
     </html>
   );
 }

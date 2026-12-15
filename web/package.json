@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "vinext dev --port 5173",
     "build": "vinext build",
-    "start": "wrangler dev --config dist/server/wrangler.json --local --ip 127.0.0.1",
+    "start": "cd dist/server && wrangler dev --config wrangler.json --local --ip 127.0.0.1 --env-file ../../.env",
+    "start:perf": "cd dist/server && wrangler dev --config wrangler.json --local --ip 127.0.0.1 --env-file ../../.env.perf",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "test": "node --import tsx --test tests/*.test.ts"
   },
