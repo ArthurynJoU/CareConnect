@@ -13,7 +13,8 @@
 
 const WAIT_MS = 3000; // the recommender keeps working even if we stop waiting
 
-export async function refreshEmbeddings(baseUrl = "http://127.0.0.1:8000"): Promise<void> {
+export async function refreshEmbeddings(baseUrl?: string): Promise<void> {
+  if (!baseUrl) return; // no RECOMMENDER_URL: the recommender is switched off (online version)
   try {
     const res = await fetch(new URL("/embed", baseUrl), {
       method: "POST",

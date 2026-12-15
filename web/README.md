@@ -14,6 +14,8 @@ Run in this folder, with Node.js 22.13 or newer:
 | `npm test` | tests against the local database (`DATABASE_URL` from `.env`) |
 | `npm run build` | production build into `dist/` |
 | `npm start` | runs the build locally with `wrangler dev` |
+| `npm run deploy` | builds and uploads the online version (see the [root README](../README.md#online-version)) |
+| `npm run reset:online` | resets the online demo data in Neon |
 | `npm run lint`, `npx tsc --noEmit` | lint and type check |
 
 Settings are read from `.env` (copy `.env.example`): `DATABASE_URL`, `RECOMMENDER_URL` and the

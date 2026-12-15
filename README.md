@@ -100,6 +100,46 @@ database by default; set `DATABASE_URL` in its environment to use another one.
 
 The web tests do not need the recommender or a phone: they start small fake servers instead.
 
+## Online version
+
+URL: _added after the first deploy_
+
+The web app runs on Cloudflare Workers (free plan), the database on Neon (free plan, Frankfurt).
+It is a demo with made-up data: the test accounts below work online too, everybody can change the
+data, and **nobody should enter real personal data**.
+
+Switched off online:
+
+| What | Why | What you see instead |
+|---|---|---|
+| Recommender | it needs a Python server with a 0.6 GB model, which the free plans do not offer | Suggest shows "Recommendations are unavailable" and a list of all available volunteers |
+| SMS | the Android phone that sends them is only reachable in our own Wi-Fi | accepting a visit works, no SMS is sent |
+
+After some minutes without visitors the database sleeps, so the first page can take a little longer.
+
+### Reset the online demo data
+
+If somebody changed or deleted the demo data, run this in `web/`:
+
+```
+npm run reset:online
+```
+
+It **deletes everything in the online database**, loads `backend/careconnect_schema.sql` again and
+moves the visits that need a volunteer to the end of January 2027. Everybody is signed out. It
+needs the git-ignored file `web/.env.online` with Neon's address (connection pooling **off**, without
+`&channel_binding=require`):
+
+```
+DATABASE_URL_DIRECT=postgresql://...neon.tech/...?sslmode=require
+```
+
+### Deploy a new version
+
+In `web/`, once: `npx wrangler login`. Then `npm run deploy`. The database address is stored in
+Cloudflare as a secret, never in git: `npx wrangler secret put DATABASE_URL --name careconnect`
+(Neon's address with connection pooling **on**, without `&channel_binding=require`).
+
 ## Test accounts
 
 Every test user has the password **`careconnect123`** (test data only).
