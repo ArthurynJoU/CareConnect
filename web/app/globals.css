@@ -370,12 +370,18 @@ summary {
   letter-spacing: -0.045em;
   font-weight: 730;
   color: var(--brand);
-  gap: 10px;
 }
-.logo svg {
-  width: 37px;
-  height: 37px;
-  stroke-width: 2.1;
+/* Before the first answer of the server (Starting in page.tsx) */
+.starting {
+  padding: 48px var(--gutter);
+}
+.startingText {
+  animation: startingText 0s 0.3s both; /* not shown when loading is fast */
+}
+@keyframes startingText {
+  from {
+    visibility: hidden;
+  }
 }
 .toplinks {
   margin-left: auto;
@@ -543,6 +549,26 @@ textarea {
   line-height: 1.45;
   padding: 12px 15px;
   outline: none;
+}
+/* Edge has its own "show password" and "clear" buttons; the app has its own eye button. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+/* iPhone and iPad only (no other browser supports this property): Safari's own date and time
+   controls ignore the width and centre the text. Other browsers keep their calendar button. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    text-align: left;
+  }
+  input:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    margin: 0;
+    min-height: 1.45em; /* an empty field keeps its height */
+    text-align: left;
+  }
 }
 textarea {
   resize: vertical;
@@ -1141,10 +1167,6 @@ div.welcome h1 {
   .toplinks .btn {
     padding-inline: 15px;
   }
-  .logo svg {
-    width: 32px;
-    height: 32px;
-  }
   .metrics {
     gap: 12px;
   }
@@ -1247,15 +1269,7 @@ div.welcome h1 {
   }
   .logo {
     font-size: var(--fs-small);
-    gap: 6px;
     white-space: nowrap;
-  }
-  .signed .logo svg {
-    display: none; /* signed in, the header needs the room for "Emergency" and the initials */
-  }
-  .logo svg {
-    width: 24px;
-    height: 24px;
   }
   .toplinks,
   .signed .toplinks {

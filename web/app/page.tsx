@@ -10,7 +10,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Phone,
-  HeartHandshake,
   Menu,
   X,
   FileText,
@@ -30,6 +29,7 @@ import {
 } from "@/lib/model";
 import {
   useCare,
+  Btn,
   Context,
   Card,
   Link,
@@ -218,7 +218,6 @@ function Header({ onToggle, open }: { onToggle: () => void; open: boolean }) {
         </button>
       )}
       <Link kind="logo" to={me ? "dashboard" : "welcome"}>
-        <HeartHandshake strokeWidth={2.2} />
         CareConnect
       </Link>
       <nav aria-label="Main" className="toplinks">
@@ -350,8 +349,35 @@ async function request(action?: string, body: Data = {}): Promise<Result> {
   if (!res.ok) throw new Error(result.error || "Please try again.");
   return result;
 }
+/**
+ * Shown until the first answer of GET /api/care: before it, the app does not know who is signed
+ * in, and the server never sees the part of the address after "#". So no page is shown yet.
+ */
+function Starting({ failed, retry }: { failed: boolean; retry: () => void }) {
+  return (
+    <div className="app public">
+      <header className="top">
+        <span className="logo">CareConnect</span>
+      </header>
+      <main className="starting">
+        {failed ? (
+          <div role="alert" className="stack">
+            <h1>Couldn’t load CareConnect</h1>
+            <p>Check your internet connection and try again.</p>
+            <Btn onClick={retry}>Try again</Btn>
+          </div>
+        ) : (
+          <p role="status" className="startingText muted">
+            Loading…
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
 export default function App() {
   const [view, setView] = useState(emptyView),
+    [start, setStart] = useState<"loading" | "failed" | "ready">("loading"),
     [path, setPath] = useState(""),
     [busy, setBusy] = useState(false);
   const [dark, setDark] = useState(false),
@@ -362,7 +388,8 @@ export default function App() {
     error: boolean;
   } | null>(null);
   const generation = useRef(0),
-    working = useRef(false);
+    working = useRef(false),
+    loaded = useRef(false); // the first view has arrived
   const notify = useCallback(
     (message: string, error = false) => setToast({ message, error }),
     [],
@@ -372,10 +399,16 @@ export default function App() {
     const seq = ++generation.current;
     try {
       const r = await request();
-      if (seq === generation.current) setView(r.view);
+      if (seq === generation.current) {
+        setView(r.view);
+        loaded.current = true;
+        setStart("ready");
+      }
     } catch {
-      if (seq === generation.current)
+      if (seq !== generation.current) return;
+      if (loaded.current)
         notify("Couldn’t load your account. Refresh to try again.", true);
+      else setStart("failed");
     }
   }, [notify]);
   useEffect(() => {
@@ -428,11 +461,12 @@ export default function App() {
       ? raw
       : "welcome";
   useEffect(() => {
+    if (start !== "ready") return; // the page and its h1 are not there yet
     document.title =
       (document.querySelector("main h1")?.textContent || "CareConnect") +
       " · CareConnect";
     if (small) setOpen(false);
-  }, [route, keyId, small]);
+  }, [route, keyId, small, start]);
   useEffect(() => {
     if (!small || !open) return;
     const escape = (event: KeyboardEvent) => {
@@ -474,6 +508,16 @@ export default function App() {
     setOpen(!open);
     if (!small) localStorage.setItem("care-side", open ? "closed" : "open");
   };
+  if (start !== "ready")
+    return (
+      <Starting
+        failed={start === "failed"}
+        retry={() => {
+          setStart("loading");
+          refresh();
+        }}
+      />
+    );
   const Page = (me ? privatePages : publicPages)[route];
   return (
     <Context.Provider
