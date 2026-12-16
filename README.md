@@ -102,9 +102,9 @@ The web tests do not need the recommender or a phone: they start small fake serv
 
 ## Online version
 
-URL: _added after the first deploy_
+URL: **https://careconnect-ryb2.onrender.com**
 
-The web app runs on Cloudflare Workers (free plan), the database on Neon (free plan, Frankfurt).
+The web app runs on Render (free plan), the database on Neon (free plan, Frankfurt).
 It is a demo with made-up data: the test accounts below work online too, everybody can change the
 data, and **nobody should enter real personal data**.
 
@@ -115,7 +115,8 @@ Switched off online:
 | Recommender | it needs a Python server with a 0.6 GB model, which the free plans do not offer | Suggest shows "Recommendations are unavailable" and a list of all available volunteers |
 | SMS | the Android phone that sends them is only reachable in our own Wi-Fi | accepting a visit works, no SMS is sent |
 
-After some minutes without visitors the database sleeps, so the first page can take a little longer.
+After 15 minutes without visitors Render puts the app to sleep. The next visit wakes it up, which
+takes about one minute, so open the page a few minutes before a presentation.
 
 ### Reset the online demo data
 
@@ -136,9 +137,22 @@ DATABASE_URL_DIRECT=postgresql://...neon.tech/...?sslmode=require
 
 ### Deploy a new version
 
-In `web/`, once: `npx wrangler login`. Then `npm run deploy`. The database address is stored in
-Cloudflare as a secret, never in git: `npx wrangler secret put DATABASE_URL --name careconnect`
-(Neon's address with connection pooling **on**, without `&channel_binding=require`).
+Render builds the app from GitHub. Settings of the web service:
+
+| Setting | Value |
+|---|---|
+| Root directory | `web` |
+| Build command | `npm ci --include=dev && npm run build` |
+| Start command | `cd dist/server && npx wrangler dev --config wrangler.json --local --ip 0.0.0.0 --port $PORT` |
+| `DATABASE_URL` | Neon's address with connection pooling **on**, without `&channel_binding=require` |
+| `CLOUDFLARE_INCLUDE_PROCESS_ENV` | `true` (the server reads the variables above) |
+| `WRANGLER_SEND_METRICS` | `false` |
+
+The database address is only stored in Render, never in git. The start command uses Cloudflare's local
+development server, which is fine for this demo but not meant for real production use.
+
+We tried Cloudflare Workers first. Its free plan allows 10 ms of CPU time per request, and signing in
+needs about 35 ms because of the password hash, so many requests failed with Error 1102.
 
 ## Test accounts
 
