@@ -349,6 +349,12 @@ async function request(action?: string, body: Data = {}): Promise<Result> {
   if (!res.ok) throw new Error(result.error || "Please try again.");
   return result;
 }
+/** On every page, below the header. */
+const DemoNotice = () => (
+  <p className="demoNotice">
+    Demo prototype for a university course. Do not enter real personal data.
+  </p>
+);
 /**
  * Shown until the first answer of GET /api/care: before it, the app does not know who is signed
  * in, and the server never sees the part of the address after "#". So no page is shown yet.
@@ -359,6 +365,7 @@ function Starting({ failed, retry }: { failed: boolean; retry: () => void }) {
       <header className="top">
         <span className="logo">CareConnect</span>
       </header>
+      <DemoNotice />
       <main className="starting">
         {failed ? (
           <div role="alert" className="stack">
@@ -554,6 +561,7 @@ export default function App() {
           Skip to content
         </a>
         <Header open={open} onToggle={toggle} />
+        <DemoNotice />
         {me && (
           <Sidebar
             open={open}

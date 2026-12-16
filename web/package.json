@@ -10,6 +10,7 @@
     "build": "vinext build",
     "start": "cd dist/server && wrangler dev --config wrangler.json --local --ip 127.0.0.1 --env-file ../../.env",
     "start:perf": "cd dist/server && wrangler dev --config wrangler.json --local --ip 127.0.0.1 --env-file ../../.env.perf",
+    "reset:online": "node scripts/reset-online.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "test": "node --import tsx --test tests/*.test.ts"
   },

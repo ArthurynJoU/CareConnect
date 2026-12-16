@@ -371,6 +371,20 @@ summary {
   font-weight: 730;
   color: var(--brand);
 }
+/* "Demo prototype ..." below the header on every page */
+.demoNotice {
+  padding: 8px var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--text);
+  font-size: 1.125rem; /* 18 px: smaller than the page text, still easy to read */
+  line-height: 1.35;
+  text-align: center;
+}
+.signed .demoNotice {
+  margin-left: var(--side); /* next to the sidebar, like main */
+  transition: margin-left 0.18s;
+}
 /* Before the first answer of the server (Starting in page.tsx) */
 .starting {
   padding: 48px var(--gutter);
@@ -1285,6 +1299,12 @@ div.welcome h1 {
   .accountLink .avatar {
     width: var(--target-min);
     height: var(--target-min);
+  }
+  .demoNotice,
+  .signed .demoNotice {
+    margin-left: 0;
+    padding-block: 6px;
+    font-size: 1rem;
   }
   /* No sidebar: the tab bar replaces it (hidden, so the keyboard cannot reach it either) */
   aside,

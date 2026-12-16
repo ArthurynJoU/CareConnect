@@ -28,8 +28,10 @@ type ApiRow = {
 
 export async function fetchRecommendations(
   visitRequestId: number,
-  baseUrl = "http://127.0.0.1:8000",
+  baseUrl?: string,
 ): Promise<Recommendations> {
+  // No RECOMMENDER_URL: the recommender is switched off (online version)
+  if (!baseUrl) return { status: "unavailable" };
   try {
     const res = await fetch(new URL(`/recommendations/${visitRequestId}`, baseUrl), {
       signal: AbortSignal.timeout(WAIT_MS),
