@@ -599,7 +599,7 @@ function Decline({ v }: { v: Visit }) {
   return (
     <div className="stack narrow">
       <Back to={"visit/" + v.id}>Visit details</Back>
-      <h1>Decline this visit?</h1>
+      <h1>{taken ? "Cancel this visit?" : "Decline this visit?"}</h1>
       <Card>
         <h2>{v.title}</h2>
         <p>{when(v)}</p>
@@ -612,7 +612,7 @@ function Decline({ v }: { v: Visit }) {
           submit={async (b) => {
             if (await run(taken ? "cancel" : "decline", { ...b, id: v.id })) {
               go("dashboard");
-              notify("Visit declined.");
+              notify(taken ? "Visit cancelled." : "Visit declined.");
             }
           }}
         >
@@ -622,7 +622,7 @@ function Decline({ v }: { v: Visit }) {
               {taken ? "Keep visit" : "Back"}
             </Link>
             <Btn kind="danger" type="submit">
-              Decline visit
+              {taken ? "Cancel visit" : "Decline visit"}
             </Btn>
           </div>
         </Form>
@@ -856,7 +856,7 @@ export function VisitDetails() {
             </Link>
           )}
           <Link to={"cancel/" + v.id} kind="btn dangerOutline">
-            {volunteer ? "Decline visit" : "Cancel visit"}
+            Cancel visit
           </Link>
         </div>
       )}
