@@ -230,11 +230,11 @@ export function Suggest() {
               }
             }}
           >
-            <p className="muted fine">
-              {result.status === "fallback"
-                ? "Recommendations are unavailable, showing all available volunteers."
-                : "Best match first. The percentage combines visits with this person before, shared interests, fit for this visit and wanted skills."}
-            </p>
+            {result.status === "fallback" && (
+              <p className="muted fine">
+                Recommendations are unavailable, showing all available volunteers.
+              </p>
+            )}
             {result.items.map((r) => (
               <label className="option" key={r.volunteer}>
                 <div className="grow stack tight">
